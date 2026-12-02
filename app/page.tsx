@@ -222,7 +222,7 @@ export default function Home() {
             Choose Your Baseball Trivia Game
           </Typography>
           <Typography variant="body1" sx={{ color: colors.secondaryText, mt: 0.65, mb: 2.6 }}>
-            Play Strikeout, Reverse Immaculate, Higher Lower, Stat Stack, and 162-0{mlbKrillionEnabled?" alongside MLB Krillion":""} in your browser.
+            Pick a game and test your MLB knowledge.
           </Typography>
 
           <Grid

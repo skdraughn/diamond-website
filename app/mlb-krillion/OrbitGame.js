@@ -442,7 +442,7 @@ function FlightSession({dbUser,identityLoading}) {
           </div>
           {!begin && <FlightPassage height={latest && (telemetry.round!==round || !telemetry.pastMidpoint) ? altitude.start : altitude.end} />}
           </>}
-          {ending==="results" && <FlightResults userID={dbUser?.id} flight={flight} km={km} layer={layer[1]} busy={busy} error={error} onRetry={()=>request({type:"retry"})} onOfficial={()=>{practiceMode.current=false;sessionStorage.removeItem("diamond-krillion-practice");request();}} gameUrl={gameUrl} onShare={share} copied={copied} shareFallback={shareFallback}/>}
+          {ending==="results" && <FlightResults userID={dbUser?.id} flight={flight} km={km} layer={layer[1]} busy={busy} error={error} onRetry={()=>request({type:"retry"})} onOfficial={()=>{practiceMode.current=false;sessionStorage.removeItem("diamond-krillion-practice");request();}} onShare={share} copied={copied} shareFallback={shareFallback}/>}
         </section>
       </div>
     </GameKeyboardScope>

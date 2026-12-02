@@ -10,8 +10,20 @@ import styles from "./orbit.module.css";
 import AccountAccess from "./AccountAccess";
 
 const description="Name MLB players who fit seven timed baseball clues. The harder your pick is to remember, the farther your baseball flies.";
-export const metadata={title:"MLB Krillion | Daily Baseball Deep Cuts",description,
-  alternates:{canonical:"/mlb-krillion"},openGraph:{title:"MLB Krillion",description,url:"https://www.diamondtrivia.app/mlb-krillion"}};
+const title = "MLB Krillion | Daily Baseball Deep Cuts";
+const preview = {
+  url: "https://www.diamondtrivia.app/mlb-krillion/opengraph-image.jpg",
+  alt: "MLB Krillion daily baseball trivia game",
+};
+export const metadata = {
+  title, description,
+  alternates: { canonical: "/mlb-krillion" },
+  openGraph: {
+    title, description, url: "https://www.diamondtrivia.app/mlb-krillion",
+    siteName: "Diamond Trivia", type: "website", images: [preview],
+  },
+  twitter: { card: "summary_large_image", title, description, images: [preview] },
+};
 
 const sections = [
   {

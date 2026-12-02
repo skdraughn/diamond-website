@@ -9,6 +9,7 @@ import SiteFrame from "./components/SiteFrame";
 import { AppRouterCacheProvider } from "@mui/material-nextjs/v16-appRouter";
 import SiteStructuredData from "./components/SiteStructuredData";
 import FirebaseAnalytics from "./components/FirebaseAnalytics";
+import { mlbKrillionEnabled } from "./mlb-krillion/enabled";
 
 const outfit = Outfit({
   variable: "--font-outfit",
@@ -22,15 +23,17 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+const siteDescription = mlbKrillionEnabled
+  ? "Play daily baseball trivia and MLB games, including MLB Krillion. Solve player clues and reverse grids, compare stats, and draft a 162-0 team."
+  : "Play daily baseball trivia and MLB games. Solve player clues and reverse grids, compare stats, and build a 162-0 team in your browser.";
+
 export const metadata: Metadata = {
   title: "Diamond Trivia | Daily Baseball Trivia & MLB Games",
-  description:
-    "Play daily baseball trivia and MLB games. Solve player clues and reverse grids, compare stats, and build a 162-0 team in your browser.",
+  description: siteDescription,
   openGraph: {
     ...openGraphImage,
     title: "Diamond Trivia | Daily Baseball Trivia & MLB Games",
-    description:
-      "Play daily baseball trivia and MLB games. Solve player clues and reverse grids, compare stats, and build a 162-0 team in your browser.",
+    description: siteDescription,
     url: "https://www.diamondtrivia.app",
     siteName: "Diamond Trivia",
     type: "website",
@@ -38,8 +41,7 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary_large_image",
     title: "Diamond Trivia",
-    description:
-      "Play daily baseball trivia and MLB games. Solve player clues and reverse grids, compare stats, and build a 162-0 team in your browser.",
+    description: siteDescription,
   },
   metadataBase: new URL("https://www.diamondtrivia.app"),
   alternates: { canonical: "/" },

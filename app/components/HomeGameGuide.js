@@ -1,6 +1,12 @@
 import Link from "next/link";
+import { mlbKrillionEnabled } from "../mlb-krillion/enabled";
 import styles from "./siteShell.module.css";
 const games = [
+  ...(mlbKrillionEnabled ? [{
+    name: "MLB Krillion",
+    href: "/mlb-krillion",
+    description: "Answer seven timed MLB player clues. Pick less familiar qualifying players to send your baseball farther, then compare your flight with today's other finishers.",
+  }] : []),
   {
     "name": "Strikeout",
     "href": "/strikeout",
@@ -28,7 +34,18 @@ const games = [
   }
 ];
 export default function HomeGameGuide() {
+ const structuredData = {
+  "@context": "https://schema.org",
+  "@type": "ItemList",
+  "@id": "https://www.diamondtrivia.app/#games",
+  name: "Diamond Trivia baseball games",
+  itemListElement: games.map((game, index) => ({
+   "@type": "ListItem", position: index + 1, name: game.name,
+   url: `https://www.diamondtrivia.app${game.href}`,
+  })),
+ };
  return <section className={styles.guide} aria-labelledby="game-guide-heading">
+  <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }} />
   <h2 id="game-guide-heading">Find Your Next Baseball Trivia Game</h2>
   <p className={styles.guideIntro}>Start with player clues, try a team grid, or put your knowledge of MLB statistics to work. Each game tests a different part of baseball history.</p>
   <div className={styles.guideList}>{games.map(game=><section key={game.href}><h3><Link href={game.href}>{game.name === "162-0" ? "162-0 MLB Draft Game" : game.name}</Link></h3><p>{game.description}</p></section>)}</div>

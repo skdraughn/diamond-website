@@ -249,11 +249,13 @@ export default function FlightScene({ version=6, pickingOpening=false, originKm=
       const stacked=!!panel && laneRight-laneLeft<spriteH;
       if(world && world.hasAttribute("data-stacked-flight")!==stacked)
         world.toggleAttribute("data-stacked-flight",stacked);
-      const footX=world?.dataset.immersive==="true" ? w/2 + spriteH*(.5-.91) : w*.7;
+      // Sweet spot in the contact cell of the registered 4 × 2 batter atlas.
+      const contactX=.14,contactY=.43;
+      const footX=world?.dataset.immersive==="true" ? w/2 + spriteH*(.5-contactX) : w*.7;
       const groundFoot=h*(mobile ? .94 : .945);
       // The wrist opens at (131, 36) in the first empty-hand frame.
-      const releaseY = groundFoot - spriteH * (1-.19);
-      const releaseX = footX + spriteH * (.91-.5);
+      const releaseY = groundFoot - spriteH * (1-contactY);
+      const releaseX = footX + spriteH * (contactX-.5);
 
 
       // The camera, landmarks and instrument share one vertical projection.
@@ -554,7 +556,7 @@ export default function FlightScene({ version=6, pickingOpening=false, originKm=
         if (flying && !lifting && flight < releaseFrame && baseball.naturalWidth) {
           const approach = 1-Math.max(0,flight)/releaseFrame;
           const diameter = spriteH * .074;
-          c.drawImage(baseball,0,0,72,72,releaseX+approach*approach*w*.55-diameter/2,
+          c.drawImage(baseball,0,0,72,72,releaseX-approach*approach*w*.55-diameter/2,
             releaseY+camera*h-diameter/2,diameter,diameter);
         }
       }

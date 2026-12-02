@@ -305,7 +305,7 @@ export function createAtmosphereTrack(project=x=>x,unproject=x=>x,projectionKey=
       const img = new Image();
       if(name==="distant-cloudscape") img.onload=()=>{imageRevision++;};
       if(size)img.onerror=()=>{img.onerror=null;img.src="/orbit/"+name+".webp";};
-      img.src = size ? "/orbit/sizes/"+key+".webp" : name==="gridiron-mark" ? "/gridiron-icon.png" : "/orbit/" + name + ".webp";
+      img.src = name==="gridiron-mark" ? "/icon.png" : size ? "/orbit/sizes/"+key+".webp" : "/orbit/" + name + ".webp";
       art.set(key,img);
     }
     const img=art.get(key);

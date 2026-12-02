@@ -1,26 +1,20 @@
 "use client";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {flushSync} from "react-dom";
 import {easternDateKey} from "../lib/dailyClock/core";
-import {invalidateLeaderboardCache} from "../leaderboards/service";
-import {fetchAuthSession} from "aws-amplify/auth";
+import {cognitoUserPoolsTokenProvider} from "aws-amplify/auth/cognito";
 import { Button } from "@mui/material";
 import { ArrowUpRight } from "lucide-react";
 
 import GameKeyboardScope, { GameKey } from "../components/GameKeyboardScope";
-import {buildPlayerSearchIndex} from "../components/playerSearchIndex";
-import useTriviaPlayers from "../hooks/useTriviaPlayers";
-import {pickerDirectory} from "./playerIdentity";
+import useGameAnalytics from "../hooks/useGameAnalytics";
 import PlayerSearch from "../components/PlayerSearch";
 import {rememberFlight} from "./flightStats";
-import {useAuthContext} from "../contexts/AuthContext";
+import {useDiamondIdentity} from "./identity";
 import FlightResults from "./FlightResults";
 import { gameResultActionSx } from "../components/gameResultActions";
 import { colors } from "../theme/colors";
-import FlightPlayerCard from "./FlightPlayerCard";
 
-import PortraitArtwork from "../../media/PortraitArtwork";
-import { canonicalPortrait } from "../../media/contract.mjs";
 import { flightAltitude, formatKm, routePosition } from "./routeScale";
 import { flightTier, revealTier, tierColors } from "./rarity";
 import { flightAdSelector, watchFlightAds } from "./flightAdLayout";
@@ -28,14 +22,6 @@ import FlightScene from "./FlightScene";
 import { FlightScoreboard, FlightPassage, distance } from "./FlightHud";
 import { layerAt } from "./layers";
 import s from "./orbit.module.css";
-
-const suggestionPortrait = player => canonicalPortrait(player.gridironId,96)?.src || "/player-headshot-placeholder.webp";
-
-function portraitFallback(event) {
-  const image = event.currentTarget;
-  image.removeAttribute("srcset");
-  if (!image.src.endsWith("/player-headshot-placeholder.webp")) image.src = "/player-headshot-placeholder.webp";
-}
 
 function RoundClock({deadline, offset, remaining, roundMs}) {
   const [now,setNow]=useState(()=>Date.now()+offset.current);
@@ -56,7 +42,7 @@ function RoundClock({deadline, offset, remaining, roundMs}) {
 }
 
 export default function OrbitGame(){
-  const {dbUser,loading}=useAuthContext();
+  const {dbUser,loading}=useDiamondIdentity();
   return <FlightSession key={dbUser?.id??"guest"} dbUser={dbUser} identityLoading={loading}/>;
 }
 
@@ -65,20 +51,24 @@ function FlightSession({dbUser,identityLoading}) {
     [busy, setBusy] = useState(false),
     [openingRound, setOpeningRound] = useState(null),
     [error, setError] = useState("");
+  const tracker=useGameAnalytics("mlb_krillion",flight?.day,flight?.practice?"practice":"daily",Boolean(flight?.practice));
+  useEffect(()=>{
+    if(!flight?.started)return;
+    if(flight.results.length<7)tracker.start();
+    else tracker.complete({score:flight.results.reduce((n,r)=>n+r.km,0),correct:flight.results.filter(r=>r.valid).length});
+  },[flight,tracker]);
   const mounted=useRef(true);
   useEffect(()=>{mounted.current=true;return ()=>{mounted.current=false;};},[]);
   useEffect(()=>{
     if(identityLoading)return;
     if(rememberFlight(localStorage,flight,dbUser?.id)){
-      window.dispatchEvent(new Event("gridiron-stats-updated"));
+      window.dispatchEvent(new Event("diamond-stats-updated"));
     }
   },[flight,dbUser?.id,identityLoading]);
   const [boardPlayers, setDirectory] = useState(null),
     [copied, setCopied] = useState(false),
     [shareFallback, setShareFallback] = useState("");
-  const {basicPlayers}=useTriviaPlayers({includeVerbose:false});
-  const directory=useMemo(()=>boardPlayers && pickerDirectory(boardPlayers,basicPlayers),[boardPlayers,basicPlayers]);
-  const searchIndex=useMemo(()=>directory && buildPlayerSearchIndex(directory),[directory]);
+  const directory=boardPlayers;
   const [ending,setEnding]=useState(null);
   const caught=useCallback(()=>{setImmersive(false);setEnding("results");},[]);
   const boardRef = useRef(null);
@@ -161,13 +151,13 @@ function FlightSession({dbUser,identityLoading}) {
     try {
       const headers={"Content-Type":"application/json"};
       if(dbUser?.id){
-        const token=(await fetchAuthSession()).tokens?.idToken;
+        const token=(await cognitoUserPoolsTokenProvider.getTokens())?.idToken;
         if(!token)throw Error("Sign in again to resume your flight.");
         headers.Authorization=token.toString();
       }
       const [res, players] = await Promise.all([
         fetch(
-          (action?.type==="retry" || practiceMode.current) ? "/api/orbit?mode=practice" : "/api/orbit",
+          (action?.type==="retry" || practiceMode.current) ? "/api/mlb-krillion?mode=practice" : "/api/mlb-krillion",
           action
             ? {
                 method: "POST",
@@ -176,31 +166,30 @@ function FlightSession({dbUser,identityLoading}) {
               }
             : { cache: "no-store",headers },
         ),
-        action ? null : fetch(`/api/orbit?directory=3&day=${easternDateKey(Date.now())}`),
+        action ? null : fetch(`/api/mlb-krillion?directory=3&day=${easternDateKey(Date.now())}`),
       ]);
       if(!mounted.current)return;
       if (players) {
-        if (!players.ok) throw Error();
+        if (!players.ok) throw Error((await players.json()).error);
         setDirectory(await players.json());
       }
       if(res.status===409){
         practiceMode.current=false;
+        sessionStorage.removeItem("diamond-krillion-practice");
         setEnding(null);
         setImmersive(false);
         documentDay.current=null;
-        const fresh=await fetch("/api/orbit",{headers,cache:"no-store"});
+        const fresh=await fetch("/api/mlb-krillion",{headers,cache:"no-store"});
         if(!fresh.ok)throw Error();
         const state=await fresh.json();
         documentDay.current=state.day;
         offset.current=state.now-Date.now();
         setFlight(state);return;
       }
-      if (!res.ok) throw Error();
+      if (!res.ok) throw Error((await res.json()).error);
       const state = await res.json();
       offset.current = state.now - Date.now();
-      if(state.results.length===7 && dbUser?.id && !state.practice){
-        invalidateLeaderboardCache();
-      }
+      if (!action && state.results.length===7) setEnding("results");
       documentDay.current=state.day;
       if(state.pickRejected && !window.matchMedia("(prefers-reduced-motion: reduce)").matches){
         pickerRef.current?.querySelector("input")?.closest(".MuiOutlinedInput-root")?.animate(
@@ -211,6 +200,7 @@ function FlightSession({dbUser,identityLoading}) {
       setFlight(state);
       if(action?.type==="retry"){
         practiceMode.current=true;
+        sessionStorage.setItem("diamond-krillion-practice",state.day);
         setResume(previous=>({revision:previous.revision+1,round:0}));
         setTelemetry({km:0,mph:0,round:0});
         setCopied(false);
@@ -224,8 +214,8 @@ function FlightSession({dbUser,identityLoading}) {
         setShareFallback("");
       }
 
-    } catch {
-      setError("Flight connection interrupted. Reconnect to resume.");
+    } catch (error) {
+      setError(error.message || "Flight connection interrupted. Reconnect to resume.");
     } finally {
       setOpeningRound(null);
       lock.current = false;
@@ -233,7 +223,10 @@ function FlightSession({dbUser,identityLoading}) {
     }
   }, [dbUser?.id]);
   useEffect(() => {
-    if(!identityLoading)request();
+    if(!identityLoading){
+      practiceMode.current=sessionStorage.getItem("diamond-krillion-practice")===easternDateKey(Date.now());
+      request();
+    }
   }, [request,identityLoading]);
   const results = flight?.results || [],
     round = results.length,
@@ -259,7 +252,7 @@ function FlightSession({dbUser,identityLoading}) {
   }, [flight?.deadline, request, round, error]);
   const share = async () => {
     const text =
-      (flight.practice ? "Grillion practice · " : "Grillion · ") +
+      (flight.practice ? "MLB Krillion practice · " : "MLB Krillion · ") +
       flight.day +
       "\n" +
       results
@@ -277,7 +270,6 @@ function FlightSession({dbUser,identityLoading}) {
       setShareFallback(text);
     }
   };
-  const answerPlayer = useMemo(()=>directory?.find(p=>p.id===latest?.id),[directory,latest?.id]);
   const shownGain = !latest || telemetry.round!==round ? 0 : telemetry.progress>=1 ? latest.km
     : Math.min(Math.max(0,latest.km-1),Math.max(0,Math.floor(telemetry.km)-altitude.start));
   const tier = latest?.multiplier
@@ -289,9 +281,9 @@ function FlightSession({dbUser,identityLoading}) {
   const actionStyle = {
     ...gameResultActionSx,
     "&.Mui-disabled": { color: "#e3e7e7", backgroundColor: "#31383d" },
-    color: "#091a28",
+    color: "#ffffff",
     backgroundColor: colors.primary,
-    "&:hover": { backgroundColor: "#83cdff" },
+    "&:hover": { backgroundColor: "#116144" },
   };
   return (
     <GameKeyboardScope>
@@ -302,13 +294,11 @@ function FlightSession({dbUser,identityLoading}) {
           data-first-reveal={!begin && !playing && round===1 || undefined}
           data-after-throw={round>0 || undefined}
           data-immersive={immersive}
-          aria-label="Grillion"
+          aria-label="MLB Krillion"
           data-phase={ending==="results"?"finished":begin ? "launch" : playing ? "pick" : "reveal"}
         >
           {ending!=="results" && <div className={s.scenery} aria-hidden="true"><FlightScene pickingOpening={!begin && playing && round===0} key={resume.revision} version={flight?.version} launchKm={latest?.launchKm} originKm={altitude.start} multiplier={latest?.multiplier} landing={Boolean(ending)} onCatch={caught} rarity={latest?.rarity ?? 0} gain={begin ? 0 : latest?.leg ?? 0} reportFrame={reportFrame} km={begin ? 0 : routePosition(altitude.end)} started={!begin && round > 0} streak={begin ? 0 : streak} round={begin ? 0 : round} /></div>}
           {!begin && !playing && round > resume.round && latest && !latest.valid && <div key={round} className={s.impact} aria-hidden="true" />}
-          {immersive && <div className="gridiron-small-sidebar" />}
-          {!ending && !begin && !playing && (round===resume.round || (telemetry.round===round && telemetry.released)) && answerPlayer?.gridironId && <FlightPlayerCard key={answerPlayer.id} player={answerPlayer} />}
           {ending!=="results" && <header className={s.hud}>
             {immersive && <button type="button" data-game-key="Escape" className={s.exit} onClick={leave}>Exit <GameKey label="Esc" /></button>}
             {!begin && !ending && <FlightScoreboard {...telemetry} mph={telemetry.round===round ? telemetry.mph : 0} {...{unit,results,playing}} />}
@@ -320,8 +310,8 @@ function FlightSession({dbUser,identityLoading}) {
           >
             {begin ? (
               <>
-                <h1 className={s.intro}>Grillion</h1>
-                <h2 className={s.tagline}>The Daily NFL Deep-Cuts Game</h2>
+                <h1 className={s.intro}>MLB Krillion</h1>
+                <h2 className={s.tagline}>The Daily MLB Deep-Cuts Game</h2>
                 <p>Name the least recognizable player who fits each prompt.</p>
                 <Button
                   variant="contained" disableRipple
@@ -353,17 +343,11 @@ function FlightSession({dbUser,identityLoading}) {
                   <PlayerSearch
                     key={round}
                     triviaPlayers={directory || []}
-                    searchIndex={searchIndex}
-                    getPortraitSrc={suggestionPortrait}
                     handleSelectPlayer={(p) =>
                       request({ type: "pick", round, id: p.id })
                     }
                     minQueryLength={3}
-                    guesses={undefined}
-                    selectionPending={busy}
-                    bottomMargin={0}
-                    keyboardFocusControls
-                    showSelectionHint
+                    disabled={busy}
                     onInputChange={flight.pickRejected ? ()=>setFlight(current=>({...current,pickRejected:false})) : undefined}
                     accentColor={flight.pickRejected ? "#ff808a" : colors.primary}
                   />
@@ -374,16 +358,13 @@ function FlightSession({dbUser,identityLoading}) {
               <div className={s.resultDock}>
                 <div className={s.reveal} data-miss={!latest.valid} aria-live="polite">
                   <div className={s.answerHeader} style={{"--tier-color":tierColors[tier]}}>
-                    {latest.name && <div className={s.answerPortrait}>
-                      <PortraitArtwork key={latest.id} portrait={canonicalPortrait(answerPlayer?.gridironId,192) ?? {src:"/player-headshot-placeholder.webp"}} size={76} sizes="(max-height: 600px) 70px, 106px" fill onError={portraitFallback}/>
-                    </div>}
                     <div className={s.answerIdentity}>
                       {latest.name && <h2>{latest.name}</h2>}
                       <span className={s.tier} data-tier={tier}>{tier}</span>
                     </div>
                   </div>
                   <dl className={s.evidence}>
-                    {latest.valid && latest.season && <div><dt>{latest.statLabel==="Super Bowl receptions"?"Super Bowl year":"Season"}</dt><dd>{latest.season}</dd></div>}
+                    {latest.valid && latest.season && <div><dt>{"Season"}</dt><dd>{latest.season}</dd></div>}
                     {latest.valid && <div><dt>{latest.statLabel}</dt><dd>{latest.statValue}</dd></div>}
                     <div><dt>Distance gained</dt><dd>+{latest.valid ? distance(shownGain,unit) : 0} {unit}</dd></div>
                   </dl>
@@ -430,7 +411,7 @@ function FlightSession({dbUser,identityLoading}) {
           </div>
           {!begin && <FlightPassage height={latest && (telemetry.round!==round || !telemetry.pastMidpoint) ? altitude.start : altitude.end} />}
           </>}
-          {ending==="results" && <FlightResults userID={dbUser?.id} flight={flight} km={km} layer={layer[1]} busy={busy} error={error} onRetry={()=>request({type:"retry"})} onShare={share} copied={copied} shareFallback={shareFallback}/>}
+          {ending==="results" && <FlightResults userID={dbUser?.id} flight={flight} km={km} layer={layer[1]} busy={busy} error={error} onRetry={()=>request({type:"retry"})} onOfficial={()=>{practiceMode.current=false;sessionStorage.removeItem("diamond-krillion-practice");request();}} onShare={share} copied={copied} shareFallback={shareFallback}/>}
         </section>
       </div>
     </GameKeyboardScope>

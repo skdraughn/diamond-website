@@ -1,92 +1,13 @@
-import {isGridironId} from "./playerIdentity.js";
 import {tierMarkers} from "./rarity.js";
-import { routePosition } from "./routeScale.js";
-import { createHash } from "node:crypto";
-import catalog from "./catalog.json" with { type: "json" };
-
+import {routePosition} from "./routeScale.js";
 import {legacyRoundMs} from "./roundTimer.js";
-export const scoringVersion = 12;
 export {easternDateKey as dayKey} from "../lib/dailyClock/core.js";
-const normalize = (value) =>
-  value
-    .normalize("NFD")
-    .replace(/\p{M}/gu, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9 ]/g, "");
-const directory = Object.entries(catalog.players).map(
-  ([id, [name, pos, first, last, games]]) => ({
-    id,
-    name,
-    pos,
-    first,
-    last,
-    games,
-    search: normalize(name),
-  }),
-);
-export const pickerPlayers = [...directory].sort((a,b)=>b.games-a.games).map(({id,name,pos,first,last})=>({id,name,pos,start:first,end:last}));
-export function searchPlayers(input) {
-  const q = normalize(input.trim());
-  if (q.length < 3) return [];
-  return directory
-    .filter((p) => p.search.includes(q))
-    .sort(
-      (a, b) =>
-        Number(b.search === q) - Number(a.search === q) || b.games - a.games,
-    )
-    .slice(0, 8)
-    .map(({ id, name, pos, first, last }) => ({ id, name, pos, first, last }));
-}
-export function prepareBoard(data,day,basicPlayers=[]){
-  if(data.day!==day || data.version!==scoringVersion || data.rounds?.length!==7)throw Error("Invalid daily flight");
-  const canonical = data.idScheme === "gridiron";
-  if (data.idScheme != null && !canonical) throw Error("Unknown Grillion ID scheme");
-  if (canonical && !/^players_basic_[\w.-]+\.json(?:\.gz)?$/.test(data.playerFileName)) throw Error("Missing versioned basic catalog");
-  const extra = canonical ? {
-    ...Object.fromEntries(basicPlayers.map(p=>[p.id,[p.name,p.pos,p.start,p.end]])),
-    ...data.extraPlayers,
-  } : data.extraPlayers ?? {};
-  const aliases = new Map();
-  if (canonical) {
-    for (const [id, player] of Object.entries(extra)) {
-      if (!isGridironId(id) || !Array.isArray(player) || !player[0]) throw Error("Invalid Gridiron player " + id);
-      const source = player[6];
-      if (source) {
-        if (aliases.has(source) || Object.hasOwn(extra, source)) throw Error("Ambiguous Grillion player " + source);
-        aliases.set(source,id);
-      }
-    }
-  }
-  const extraDirectory=Object.entries(extra).map(([id,[name,pos,start,end]])=>({id,name,pos,start,end}));
-  const prompts=data.rounds.map(p=>{
-    if(!p.text || !p.stat || !Object.keys(p.answers??{}).length)throw Error("Empty daily prompt");
-    for(const [id,e] of Object.entries(p.answers)){
-      if(e.length>3 && !tierDistances.has(e[3]))throw Error("Invalid published tier for "+id);
-      if(!(Object.hasOwn(data.extraPlayers ?? {},id) || (!canonical && Object.hasOwn(catalog.players,id))) || !Number.isFinite(e[0]) || !Number.isFinite(e[2]))throw Error("Invalid daily answer "+id);
-    }
-    return {...p,extraPlayers:extra};
-  });
-  return {prompts,extra,extraDirectory,canonical,aliases};
-}
-export function pack(day, version = 2) {
-  const seed = createHash("sha256")
-    .update("orbit-v1/" + day)
-    .digest();
-  const selected = Array.from({ length: 7 }, (_, i) => ({ i, key: seed[7 + i] }))
-    .sort((a, b) => a.key - b.key)
-    .map(
-      ({ i }) =>
-        catalog.prompts[i === 2 ? 21 + (seed[i] % 3) : i + 7 * (seed[i] % 3)],
-    );
-  if (version === 1) return selected;
-  return selected.sort((a,b) => Object.keys(b.answers).length - Object.keys(a.answers).length);
-}
-const tierDistances=new Set(tierMarkers(100).map(([km])=>km));
+export const scoringVersion=12;
 const pools = new WeakMap();
 function answerPool(prompt) {
   if(pools.has(prompt))return pools.get(prompt);
   const options=Object.entries(prompt.answers).map(([id,[value,season,frozenRecognition]])=>{
-    const player=prompt.extraPlayers?.[id] ?? catalog.players[id];
+    const player=prompt.extraPlayers?.[id];
     const name=player[0], recognition=frozenRecognition ?? player[5];
     if(!Number.isFinite(recognition))throw new Error("Missing recognizability for "+id);
     return {id,name,value,season,recognition};
@@ -108,7 +29,7 @@ function answerPool(prompt) {
 export function score(prompt,id) {
   const evidence = prompt.answers[id];
   if (!evidence) {
-    const player = prompt.extraPlayers?.[id] ?? catalog.players[id];
+    const player = prompt.extraPlayers?.[id];
     const [first, last] = (prompt.range??"").split("–").map(Number);
     const outside = prompt.range && player && (player[2] > last || player[3] < first);
     const reason = outside ? `${player[0]} played outside this prompt’s ${prompt.range} window.` : prompt.range ? `No qualifying season in ${prompt.range}.` : "This player did not qualify.";

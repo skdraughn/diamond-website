@@ -39,14 +39,8 @@ export default function FlightScene({ version=6, pickingOpening=false, originKm=
       c = canvas.getContext("2d");
     const overlay=inkRef.current, ink=overlay.getContext("2d");
     if (!c || !ink) return;
-    const quarterback = new Image();
-    quarterback.src = "/orbit/qb-poses-plain.webp";
-    const lobSheet = new Image();
-    lobSheet.src="/orbit/qb-throw-plain.webp";
-    const settledQB = new Image();
-    settledQB.src = "/orbit/qb-settled-plain.webp";
-    const idleSheet = new Image();
-    idleSheet.src = "/orbit/qb-idle-plain.webp";
+    const batter=new Image();
+    batter.src="/mlb-krillion/swing.webp";
     preloadCrossings();
     preloadFlightCels();preloadFuel();
     const stopWarming=warmHaloSheets(tierMarkers(100).map(([,name])=>tierColors[name]));
@@ -56,13 +50,12 @@ export default function FlightScene({ version=6, pickingOpening=false, originKm=
     const atmosphere = createAtmosphereTrack(project,x=>lens.invert(x),()=>lens);
     atmosphereRef.current=atmosphere;
     const drawAtmosphere=atmosphere.draw;
-    const leather=new Image();leather.src="/orbit/football-leather.webp";
-    const football = new Image();
-    football.src = "/orbit/football-flight.webp";
+    const baseball=new Image();
+    baseball.src="/mlb-krillion/baseball.webp";
 
     let landingAge=0, caught=false, lastBallY=0,lastBallX=0,lastSize=0;
     const stadium = new Image();
-    stadium.src = "/orbit/field-sideline.webp";
+    stadium.src = "/mlb-krillion/park.webp";
     const reduce = matchMedia("(prefers-reduced-motion: reduce)");
     let trail=defaultTrail;
     if (process.env.NODE_ENV==="development") {
@@ -74,7 +67,7 @@ export default function FlightScene({ version=6, pickingOpening=false, originKm=
     const boundaryTimes=new Map();
     let lastTier=null,boostAt=0;
     let boundaryRound=-1, tierPlan=null, lastBoost=null, boostMs=-Infinity;
-    const releaseFrame = .69;
+    const releaseFrame = .36;
     let id,
       last = 0,
       h = 0,
@@ -193,7 +186,7 @@ export default function FlightScene({ version=6, pickingOpening=false, originKm=
       for(const rect of captionRects)ink.clearRect(rect.left,rect.top,rect.width,rect.height);
       captionRects.length=0;
       const { km: target, started: flying, streak: hits, round: resolved } = state.current;
-      if (!w || !h || !stadium.naturalWidth || !idleSheet.naturalWidth){
+      if (!w || !h || !stadium.naturalWidth || !batter.naturalWidth){
         if(active)id=requestAnimationFrame(draw);return;
       }
       if(state.current.landing){
@@ -203,7 +196,7 @@ export default function FlightScene({ version=6, pickingOpening=false, originKm=
         rulerCamera=undefined;
         landingAge+=dt;
         if((camera??0)<1)prepareGround();
-        const ended=drawLanding({c,w,h,age:landingAge,time:t,startCamera:camera??0,startBall:lastBallY,x:lastBallX,size:lastSize,spin:spinCycles,rate:spinRate,plate:groundPlate,shade,football,atmosphere:drawAtmosphere,reduced:reduce.matches});
+        const ended=drawLanding({c,w,h,age:landingAge,time:t,startCamera:camera??0,startBall:lastBallY,x:lastBallX,size:lastSize,spin:spinCycles,rate:spinRate,plate:groundPlate,shade,baseball,atmosphere:drawAtmosphere,reduced:reduce.matches});
         if(ended&&!caught){caught=true;state.current.onCatch?.();}
         if(active)id=requestAnimationFrame(draw);return;
       }
@@ -256,11 +249,11 @@ export default function FlightScene({ version=6, pickingOpening=false, originKm=
       const stacked=!!panel && laneRight-laneLeft<spriteH;
       if(world && world.hasAttribute("data-stacked-flight")!==stacked)
         world.toggleAttribute("data-stacked-flight",stacked);
-      const footX=world?.dataset.immersive==="true" ? w/2 + spriteH*(.5-123/400) : w*.7;
+      const footX=world?.dataset.immersive==="true" ? w/2 + spriteH*(.5-.91) : w*.7;
       const groundFoot=h*(mobile ? .94 : .945);
       // The wrist opens at (131, 36) in the first empty-hand frame.
-      const releaseY = groundFoot - spriteH * (1-32/400);
-      const releaseX = footX + spriteH * (123/400-.5);
+      const releaseY = groundFoot - spriteH * (1-.19);
+      const releaseX = footX + spriteH * (.91-.5);
 
 
       // The camera, landmarks and instrument share one vertical projection.
@@ -393,7 +386,7 @@ export default function FlightScene({ version=6, pickingOpening=false, originKm=
       const wobble=missed && target === 0 && !reduce.matches ? .5*Math.sin(missFlight*14)*Math.exp(-missFlight*3)*controls.wobble : 0;
       let x = releaseX + wobble*spriteH*.038;
       const zoom = Math.min(1,Math.max(0,(heightOnTrack-.48)/.75));
-      const handSize = spriteH * .141;
+      const handSize = spriteH * .074;
       let size = handSize * (1 + .36 * zoom*zoom*(3-2*zoom));
       let y = Math.min(ground*h - radius * (.65 + .35 * airborne), releaseY + (camera-worldHeight)*h);
       // Move the whole projection, including the wrist, scenery and ruler. Before
@@ -551,38 +544,24 @@ export default function FlightScene({ version=6, pickingOpening=false, originKm=
         }
         visible.forEach(paintLine);
       }
-      // Both feet share the same baseline in every cell. The separate ball
-      // starts at the fingertips on the first empty-hand frame.
-      const pose = lifting ? (pickupAge < .12 ? 2 : 3)
-        : !flying ? 0 : flight < .24 ? 4 : flight < releaseFrame ? 5 : flight < .84 ? 6 : 7;
       const footY = groundFoot + camera * h;
-      if (footY - spriteH < h && quarterback.naturalWidth) {
-        c.save();
-        c.translate(footX, footY);
-        c.fillStyle="rgba(9,24,28,.28)";
-        // The idle sheet has a transparent margin below the cleats.
-        const shoes=!flying?[[.235,.946],[.725,.936]]:[[.22,.977],[.75,.966]];
-        for(const [fx,fy] of shoes){
-          c.beginPath();c.ellipse((fx-.5)*spriteH,(fy-1)*spriteH,spriteH*.069,spriteH*.012,0,0,2*Math.PI);c.fill();
+      if (footY - spriteH < h && batter.naturalWidth) {
+        const frame = !flying || lifting ? (reduce.matches ? 0 : Math.floor(t*1.6)%2)
+          : flight < releaseFrame ? Math.min(4, 1+Math.floor(flight/releaseFrame*4))
+          : Math.min(7, 5+Math.floor((flight-releaseFrame)*10));
+        c.drawImage(batter, (frame%4)*400, Math.floor(frame/4)*400, 400,400,
+          footX-spriteH/2,footY-spriteH,spriteH,spriteH);
+        if (flying && !lifting && flight < releaseFrame && baseball.naturalWidth) {
+          const approach = 1-Math.max(0,flight)/releaseFrame;
+          const diameter = spriteH * .074;
+          c.drawImage(baseball,0,0,72,72,releaseX+approach*approach*w*.55-diameter/2,
+            releaseY+camera*h-diameter/2,diameter,diameter);
         }
-        if (missed && landed && !lifting && settledQB.naturalWidth) {
-          c.drawImage(settledQB,-spriteH/2,-spriteH,spriteH,spriteH);
-        } else if (!flying && idleSheet.naturalWidth) {
-          const frame = reduce.matches ? 0 : Math.floor(t / .6) % 2;
-          c.drawImage(idleSheet, frame*400,0,400,400,-spriteH/2,-spriteH,spriteH,spriteH);
-        } else if (!lifting && lobSheet.naturalWidth) {
-          const frame=flight<.18 ? 0 : flight<.36 ? 1 : flight<.57 ? 2 : flight<releaseFrame ? 3 : flight<.85 ? 4 : 5;
-          c.drawImage(lobSheet,frame%3*400,Math.floor(frame/3)*400,400,400,-spriteH/2,-spriteH,spriteH,spriteH);
-        } else {
-          c.drawImage(quarterback, (pose%4)*400, Math.floor(pose/4)*400,400,400,
-            -spriteH/2,-spriteH,spriteH,spriteH);
-        }
-        c.restore();
       }
       if (flight >= releaseFrame && !lifting) {
-        if (football.naturalWidth) {
+        if (baseball.naturalWidth) {
           const grounded=missed && dropping && dropHeight===0;
-          const frame=grounded ? 2 : 16;
+          const frame=grounded ? 0 : Math.floor(((spinCycles%1+1)%1)*32);
 
           if(!missed && ascentDuration && !reduce.matches){
             c.save();c.globalAlpha=launchPower;
@@ -613,44 +592,15 @@ export default function FlightScene({ version=6, pickingOpening=false, originKm=
             }c.restore();
           }
           flameLength=jetLength(activeTier,boostAge,previousFlame);
-          if(trail.id==="cinders")drawFuel(c,size,t,heat*controls.flame,["Starter","Pro Bowler","All-Pro","MVP","Hall of Famer"].indexOf(activeTier),boostAge);
+          if(trail.id==="cinders")drawFuel(c,size,t,heat*controls.flame,["Starter","Pro Bowler","All-Star","MVP","Hall of Famer"].indexOf(activeTier),boostAge);
           else drawTrail(c,size,t,heat*controls.flame,trail,tierInk,flameLength);
-          if(!grounded && leather.naturalWidth)c.drawImage(leather,-size*.3,-size/2,size*.6,size);
-          else c.drawImage(football, frame * 72, 0, 72, 120, -size * .3, -size / 2, size * .6, size);
+          c.drawImage(baseball,frame*72,0,72,72,-size/2,-size/2,size,size);
           if (!missed && !reduce.matches) drawCompression(c,size,mach,air,boomAge,t*controls.flow,controls.boom,tierInk);
-          // Project the laces and panel seams from continuous phase over the leather sprite.
-          if (!grounded) {
-            const laceFace=Math.cos(spin);
-            if(laceFace>0){
-              c.strokeStyle="rgba(255,228,192,"+Math.min(1,laceFace*3)+")";
-              c.lineWidth=Math.max(.85,size*.018);c.lineCap="round";
-              for(let i=-3;i<=3;i++){
-                const y=i*.055*size;
-                const x=Math.sin(spin)*size*(.27-.03*(i/3)**2);
-                const halfWidth=.07*size*laceFace;
-                c.beginPath();c.moveTo(x-halfWidth,y);c.quadraticCurveTo(x,y-size*.012,x+halfWidth,y);c.stroke();
-              }
-            }
-            for(let panel=0;panel<4;panel++){
-              const angle=spin+panel*Math.PI/2;
-              const facing=Math.cos(angle);
-              if(facing<=0)continue;
-              const offset=Math.sin(angle)*size*.30;
-              c.strokeStyle="rgba(69,37,25,"+(.60*facing)+")";
-              c.lineWidth=Math.max(.8,size*.024);
-              c.beginPath();c.moveTo(0,-size*.45);c.quadraticCurveTo(offset*1.8,0,0,size*.45);c.stroke();
-            }
-          }
           c.restore();
           if(!missed && ascentDuration && !reduce.matches && boostAge<burstDuration){
             c.save();c.globalAlpha=launchPower;
             drawRingVariant(c,x,y,size,boostAge,"halo",tierInk,true);
             c.restore();
-          }
-          if(flight<.85 && lobSheet.naturalWidth && !landed){
-            // Pass the ball behind the open fingers, then let it clear the hand.
-            const scale=spriteH/400;
-            c.drawImage(lobSheet,512,426,41,43,footX-spriteH/2+112*scale,footY-spriteH+26*scale,41*scale,43*scale);
           }
           if (rising && !missed && peakMph>0) {
             drawSpeed(c,Math.min(w-(mobile?96:120),x+size*.5+8),Math.max(24,Math.min(h-20,y+4)),peakMph,mobile,motion.burst ? "Lunar gravity assist" : ms<messageUntil && routeDistance(alt)<100 ? speedMessage : "");

@@ -12,6 +12,7 @@ frontend:
         - npm ci --cache .npm --prefer-offline
     build:
       commands:
+        - node scripts/mlb-krillion/runtime-env.mjs
         - npm run build
   artifacts:
     baseDirectory: .next

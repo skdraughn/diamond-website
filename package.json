@@ -8,17 +8,23 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --test app/162-0/*.test.mjs app/utils/statStack/*.test.mjs"
+    "test": "node --test app/162-0/*.test.mjs app/utils/statStack/*.test.mjs scripts/mlb-krillion/board.test.mjs"
   },
   "dependencies": {
+    "@aws-sdk/client-dynamodb": "^3.1183.0",
+    "@aws-sdk/client-s3": "^3.1183.0",
+    "@aws-sdk/client-secrets-manager": "^3.1183.0",
+    "@aws-sdk/lib-dynamodb": "^3.1183.0",
     "@emotion/react": "^11.14.0",
     "@emotion/styled": "^11.14.1",
     "@mui/icons-material": "^9.0.1",
     "@mui/material": "^9.0.1",
     "@mui/material-nextjs": "^9.0.1",
     "aws-amplify": "^6.16.0",
+    "aws-jwt-verify": "^5.2.1",
     "firebase": "^12.13.0",
     "framer-motion": "^12.43.0",
+    "lucide-react": "^1.86.0",
     "next": "16.1.6",
     "react": "19.2.3",
     "react-dom": "19.2.3",
@@ -31,6 +37,7 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.1.6",
+    "playwright": "^1.59.1",
     "tailwindcss": "^4",
     "typescript": "^5"
   }

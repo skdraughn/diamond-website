@@ -1,9 +1,8 @@
 import {useEffect,useRef,useState} from "react";
+import GameOverAppPromo from "../components/GameOverAppPromo";
 import {Button,Box} from "@mui/material";
-import PostGamePromoButton from "../components/PostGamePromoButton";
 import {gameResultRowSx} from "../components/gameResultActions";
 import {GameKey} from "../components/GameKeyboardScope";
-import {leaderboardURL} from "../leaderboards/model";
 import FlightPercentile from "./FlightPercentile";
 import {flightTier,tierColors} from "./rarity";
 import {formatKm} from "./routeScale";
@@ -12,21 +11,19 @@ import s from "./orbit.module.css";
 import {ChevronDown} from "lucide-react";
 import {ordinal} from "./ordinal";
 import {flightTotals,localFlights} from "./flightStats";
-import {useFlightStatsSync} from "./useFlightStatsSync";
 
-function RankedStats({userID}){
+function RankedStats({userID,history}){
   const [totals,setTotals]=useState(null);
-  useFlightStatsSync(userID,true);
   useEffect(()=>{
-    const update=()=>setTotals(flightTotals(localFlights(localStorage,userID)));
+    const update=()=>setTotals(flightTotals({...localFlights(localStorage,userID),...history}));
     update();
-    const events=["grillion-stats-ready","gridiron-stats-updated","storage"];
+    const events=["grillion-stats-ready","diamond-stats-updated","storage"];
     events.forEach(event=>window.addEventListener(event,update));
     return ()=>events.forEach(event=>window.removeEventListener(event,update));
-  },[userID]);
+  },[userID,history]);
   if(!totals)return null;
   const played=totals.grillionGamesPlayed;
-  return <table className={s.careerTable} aria-label="Your ranked Grillion stats">
+  return <table className={s.careerTable} aria-label="Your MLB Krillion stats">
     <thead><tr><th>Played</th><th>Average</th><th>Best</th></tr></thead>
     <tbody><tr><td>{played}</td><td>{played?Math.round(totals.grillionTotalKm/played):"0.0"} km</td><td>{totals.grillionBestKm||"0.0"} km</td></tr></tbody>
   </table>;
@@ -62,7 +59,7 @@ function AnswerBreakdown({round,pick}){
   </div>;
 }
 
-export default function FlightResults({flight,userID,km,layer,onRetry,busy,error,onShare,copied,shareFallback}){
+export default function FlightResults({flight,userID,km,layer,onRetry,onOfficial,busy,error,onShare,copied,shareFallback}){
   const [open,setOpen]=useState(null);
   const heading=useRef(null);
   useEffect(()=>{heading.current?.focus({preventScroll:true});},[]);
@@ -78,13 +75,15 @@ export default function FlightResults({flight,userID,km,layer,onRetry,busy,error
       </dl>
     </header>
     <FlightPercentile board={flight.board} projection={flight.projection} estimated={flight.estimated}/>
-    <RankedStats userID={userID}/>
+    {flight.rewards && <p>{flight.rewards.points} Diamond points earned</p>}
+    <RankedStats userID={userID} history={flight.history}/>
     <Box component="nav" aria-label="Flight actions" sx={{...gameResultRowSx,my:2}}>
+      {flight.practice && <Button onClick={onOfficial}>Daily result</Button>}
       <Button data-game-key="r" disabled={busy} endIcon={<GameKey label="R"/>} onClick={onRetry}>Retry</Button>
-      <Button data-game-key="l" endIcon={<GameKey label="L"/>} component="a" href={leaderboardURL("GRILLION",flight.day)}>Daily leaderboard</Button>
-      <PostGamePromoButton/>
+      <Button component="a" href="/162-0">Play 162-0 next</Button>
       <Button data-game-key="s" endIcon={<GameKey label="S"/>} onClick={onShare}>{copied?"Copied":"Share"}</Button>
     </Box>
+    <GameOverAppPromo/>
     {error && <p role="alert">{error}</p>}
     {shareFallback&&<textarea readOnly value={shareFallback} aria-label="Share text"/>}
     <section className={s.resultDetail}><h3>Flight log</h3>

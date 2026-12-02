@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  outputFileTracingIncludes: { "/api/mlb-krillion": ["./data/mlb-krillion/**/*"] },
   async redirects() {
     return [
       {

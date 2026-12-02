@@ -1,5 +1,5 @@
 // Color the lettering masks once per ink color, including neutral ruler ink.
-const names = ["Benchwarmer","Role player","Starter","Pro Bowler","All-Pro","MVP","Hall of Famer","Troposphere","Stratosphere","Mesosphere","Thermosphere","Exosphere"];
+const names = ["Benchwarmer","Role player","Starter","MVP","Hall of Famer","Troposphere","Stratosphere","Mesosphere","Thermosphere","Exosphere"];
 const images=new Map();
 const masks=new Map();
 export function crossingArt(label,color){

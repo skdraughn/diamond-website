@@ -1,5 +1,6 @@
 "use client";
 
+import {mlbKrillionEnabled} from "./mlb-krillion/enabled";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Box, Button, Container, Grid, Stack, Typography } from "@mui/material";
@@ -33,6 +34,7 @@ function statsFromStorage(raw: Record<string, number> = {}, totalKey: string, co
 
 export default function Home() {
   const [storeLink, setStoreLink] = useState(() => getPreferredStoreLink());
+  const [krillion,setKrillion]=useState({played:0,averageScore:"0 km",bestScore:"0 km"});
   const [localStats, setLocalStats] = useState({
     strikeout: {},
     reverseImmaculate: {},
@@ -51,6 +53,11 @@ export default function Home() {
       const statStack = safeJSONParse(localStorage.getItem("diamond_stat_stack_stats"));
       const oneSixtyTwoZero = safeJSONParse(localStorage.getItem("diamond_162_0_stats"));
 
+      const flights=Object.keys(localStorage).filter(key=>key.startsWith("diamond_mlb_krillion_attempt:"))
+        .map(key=>safeJSONParse(localStorage.getItem(key))).filter(row=>Number.isFinite(row.km));
+      const gains=Array.from(new Map(flights.map(row=>[row.day,Number(row.km)] as const)).values());
+      setKrillion({played:gains.length,averageScore:Math.round(gains.reduce((a,b)=>a+b,0)/(gains.length||1))+" km",
+        bestScore:Math.max(0,...gains)+" km"});
       setLocalStats({
         strikeout,
         reverseImmaculate,
@@ -75,6 +82,7 @@ export default function Home() {
 
   const games = useMemo(
     () => [
+      ...(mlbKrillionEnabled?[{title:"MLB Krillion",description:"Launch a baseball with seven deep-cut picks",backgroundColor:colors.ice,iconKey:"krillion",href:"/mlb-krillion",...krillion}]:[]),
       {
         title: "Strikeout",
         description: "Match players to stat clues",
@@ -133,7 +141,7 @@ export default function Home() {
         perfectSeasons: Number(localStats.oneSixtyTwoZero.perfectSeasons || 0),
       },
     ],
-    [localStats]
+    [localStats,krillion]
   );
 
   return (
@@ -214,7 +222,7 @@ export default function Home() {
             Choose Your Baseball Trivia Game
           </Typography>
           <Typography variant="body1" sx={{ color: colors.secondaryText, mt: 0.65, mb: 2.6 }}>
-            Play Strikeout, Reverse Immaculate, Higher Lower, Stat Stack, and 162-0 in your browser.
+            Play Strikeout, Reverse Immaculate, Higher Lower, Stat Stack, and 162-0{mlbKrillionEnabled?" alongside MLB Krillion":""} in your browser.
           </Typography>
 
           <Grid

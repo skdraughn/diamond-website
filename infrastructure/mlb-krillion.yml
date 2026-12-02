@@ -1,0 +1,81 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Diamond MLB Krillion private boards, attempts, signing key and application runtime access.
+Parameters:
+  DiamondUserPool:
+    Type: String
+  ComputeRoleName:
+    Type: String
+  DiamondUserTable:
+    Type: String
+Resources:
+  DiamondWebClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      ClientName: diamond-website
+      UserPoolId: !Ref DiamondUserPool
+      GenerateSecret: false
+      AllowedOAuthFlowsUserPoolClient: true
+      AllowedOAuthFlows: [code]
+      AllowedOAuthScopes: [openid, email, profile]
+      SupportedIdentityProviders: [COGNITO, Google, SignInWithApple]
+      CallbackURLs: [https://www.diamondtrivia.app/mlb-krillion]
+      LogoutURLs: [https://www.diamondtrivia.app/mlb-krillion]
+      ExplicitAuthFlows: [ALLOW_USER_SRP_AUTH, ALLOW_REFRESH_TOKEN_AUTH]
+      PreventUserExistenceErrors: ENABLED
+  Attempts:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions: [{AttributeName: id, AttributeType: S}]
+      KeySchema: [{AttributeName: id, KeyType: HASH}]
+      PointInTimeRecoverySpecification: {PointInTimeRecoveryEnabled: true}
+  Boards:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: {SSEAlgorithm: AES256}
+      VersioningConfiguration: {Status: Enabled}
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+  SigningKey:
+    Type: AWS::SecretsManager::Secret
+    DeletionPolicy: Retain
+    Properties:
+      GenerateSecretString: {PasswordLength: 64, ExcludePunctuation: true}
+  RuntimeAccess:
+    Type: AWS::IAM::Policy
+    Properties:
+      PolicyName: DiamondMlbKrillionRuntime
+      Roles: [!Ref ComputeRoleName]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action: [dynamodb:GetItem, dynamodb:UpdateItem, dynamodb:PutItem]
+            Resource: !GetAtt Attempts.Arn
+          - Effect: Allow
+            Action: dynamodb:UpdateItem
+            Resource: !Sub arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${DiamondUserTable}
+            Condition:
+              ForAllValues:StringEquals:
+                dynamodb:Attributes: [id, gridiron]
+          - Effect: Allow
+            Action: s3:GetObject
+            Resource: !Sub '${Boards.Arn}/mlb-krillion/v1/*'
+          - Effect: Allow
+            Action: secretsmanager:GetSecretValue
+            Resource: !Ref SigningKey
+Outputs:
+  WebClientId: {Value: !Ref DiamondWebClient}
+  AttemptsTable: {Value: !Ref Attempts}
+  BoardBucket: {Value: !Ref Boards}
+  SecretArn: {Value: !Ref SigningKey}
+  UsersTable: {Value: !Ref DiamondUserTable}

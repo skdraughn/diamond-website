@@ -10,7 +10,7 @@ export const trailOptions = [
 ];
 export const defaultTrail=trailOptions.find(option=>option.id==="cinders");
 export const trailKey="grillion-trail-preview-v2";
-const burningTiers=["Starter","Pro Bowler","All-Pro","MVP","Hall of Famer"];
+const burningTiers=["Starter","Pro Bowler","All-Star","MVP","Hall of Famer"];
 export function jetLength(tier,age=Infinity,previous){
   const rank=burningTiers.indexOf(tier);
   if(rank<0)return 0;

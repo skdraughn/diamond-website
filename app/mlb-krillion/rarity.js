@@ -1,7 +1,7 @@
 const tiers = [
   [100, "Hall of Famer", "🏆"],
   [60, "MVP", "🟨"],
-  [35, "All-Pro", "🟧"],
+  [35, "All-Star", "🟧"],
   [20, "Starter", "🟦"],
   [10, "Benchwarmer", "⬜"],
   [0, "Miss", "⬛"],
@@ -22,7 +22,7 @@ export function tierMarkers(rarity) {
 
 export const tierColors={
   "Miss":"#ff8988","Benchwarmer":"#c6d8e8","Role player":"#75e1aa","Starter":"#59c9ff",
-  "Pro Bowler":"#d0a9ff","All-Pro":"#ffad63","MVP":"#ffdb58","Hall of Famer":"#ff95c6"
+  "Pro Bowler":"#d0a9ff","All-Star":"#ffad63","MVP":"#ffdb58","Hall of Famer":"#ff95c6"
 };
 
 export function tierAtGain(rarity,km){

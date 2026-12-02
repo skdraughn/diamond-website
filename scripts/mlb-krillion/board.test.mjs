@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {loadBoard} from "../../app/mlb-krillion/board.server.js";
 import {chartCourse,dayKey,projectedScores,roundAnswers,score} from "../../app/mlb-krillion/flight.js";
+import {sceneryOffset} from "../../app/mlb-krillion/ascentBackdrop.js";
+import {planTierFlight,sampleTierFlight} from "../../app/mlb-krillion/verticalFlight.js";
 import {officialAttempt} from "../../app/mlb-krillion/dailyAttempt.server.js";
 
 test("Eastern rollover selects two independently pinned seven-round boards",async()=>{
@@ -51,4 +53,27 @@ test("server clock rejects invalid or late picks and retains the finished flight
   const completed=structuredClone(run);
   await act({type:"start"},now+240000);assert.deepEqual(run,completed);
   assert.equal(chartCourse(run.picks.map((id,i)=>score(prompts[i],id))).length,7);
+});
+
+test("a Starter from 160 km boosts at 170 and decelerates into each line",()=>{
+  const start=sceneryOffset(160),end=sceneryOffset(180);
+  const markers=[{at:sceneryOffset(170),label:"Benchwarmer"},{at:end,label:"Starter",finalTier:true}];
+  const plan=planTierFlight(start,end,markers,1.6+.34*Math.sqrt(end-start),Infinity);
+  assert.equal(plan.legs.length,2);
+  assert.ok(plan.legs[1].launchSpeed>plan.legs[1].entry);
+  for(const leg of plan.legs){
+    // Measure actual distance per frame after the earned impulse.
+    const from=leg.startTime+leg.attack+leg.recoil;
+    const step=(leg.endTime-from)/120;
+    let distance=sampleTierFlight(plan,from).distance,previousDelta=Infinity;
+    for(let frame=1;frame<=120;frame++){
+      const next=sampleTierFlight(plan,from+step*frame).distance;
+      const delta=next-distance;
+      assert.ok(delta>=-1e-10 && delta<=previousDelta+1e-10);
+      previousDelta=delta;
+      distance=next;
+    }
+    assert.ok(Math.abs(distance-(leg.to-start)/(end-start))<1e-10);
+  }
+  assert.equal(sampleTierFlight(plan,plan.duration).velocity,0);
 });

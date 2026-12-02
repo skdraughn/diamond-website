@@ -119,12 +119,22 @@ export function planTierFlight(start,end,markers,normalDuration,moon){
     leg.entry=entry;
     leg.exit=legs[i+1] ? .79*Math.min(leg.mean,legs[i+1].mean) : 0;
     if(leg.approach)leg.exit=Math.min(leg.exit,leg.approachTravel/leg.approach*.80);
-    leg.brakeExit=leg.approach?2*leg.approachTravel/leg.approach-leg.exit:leg.exit;
     const ramps=(leg.attack+leg.brake)/2;
     // Pay for the short cannon impulse out of this leg's cruise distance.
     const extra=leg.recoil ? 1.35 : 0;
-    leg.speed=(leg.to-leg.from-leg.approachTravel-(entry*leg.attack+leg.brakeExit*leg.brake)/2)/
-      (leg.duration-leg.approach-ramps+extra*(leg.attack+leg.recoil)/2);
+    const cruiseWeight=leg.duration-leg.approach-ramps+extra*(leg.attack+leg.recoil)/2;
+    const remainingTravel=leg.to-leg.from-entry*leg.attack/2;
+    leg.brakeExit=leg.exit;
+    if(leg.approach){
+      const requestedSpeed=2*leg.approachTravel/leg.approach-leg.exit;
+      // At this limit cruise and brake-entry speeds are equal. Solve for it
+      // using the whole leg's distance so reducing the approach cannot create a jump.
+      const coastSpeed=(remainingTravel-leg.exit*leg.approach/2)/
+        (cruiseWeight+(leg.brake+leg.approach)/2);
+      leg.brakeExit=Math.min(requestedSpeed,coastSpeed);
+      leg.approachTravel=(leg.brakeExit+leg.exit)*leg.approach/2;
+    }
+    leg.speed=(remainingTravel-leg.approachTravel-leg.brakeExit*leg.brake/2)/cruiseWeight;
     leg.launchSpeed=leg.speed*(1+extra);
     entry=leg.exit;
   });

@@ -54,13 +54,13 @@ function AnswerBreakdown({round,pick}){
         {shown.map(option=><AnswerRow key={option.id} option={option}/>)}
       </tbody>
     </table>
-    {others.length>5 && <Button size="small" variant="outlined" aria-expanded={all} onClick={()=>setAll(!all)}>
+    {others.length>5 && <button type="button" className={s.resultsTextAction} aria-expanded={all} onClick={()=>setAll(!all)}>
       {all ? "Show fewer" : "See all "+round.options.length+" players"}
-    </Button>}
+    </button>}
   </div>;
 }
 
-export default function FlightResults({flight,userID,km,layer,onRetry,onOfficial,busy,error,onShare,copied,shareFallback}){
+export default function FlightResults({flight,userID,km,layer,onRetry,onOfficial,busy,error,gameUrl,onShare,copied,shareFallback}){
   const [open,setOpen]=useState(null);
   const heading=useRef(null);
   useEffect(()=>{heading.current?.focus({preventScroll:true});},[]);
@@ -85,6 +85,7 @@ export default function FlightResults({flight,userID,km,layer,onRetry,onOfficial
       <Button component="a" href="/162-0">Play 162-0 next</Button>
       <Button data-game-key="s" endIcon={<GameKey label="S"/>} onClick={onShare}>{copied?"Copied":"Share"}</Button>
     </Box>
+    <a className={s.resultsTextAction} href={gameUrl}>diamondtrivia.app/mlb-krillion</a>
     <GameOverAppPromo/>
     {error && <p role="alert">{error}</p>}
     {shareFallback&&<textarea readOnly value={shareFallback} aria-label="Share text"/>}

@@ -10,6 +10,7 @@ import useGameAnalytics from "../hooks/useGameAnalytics";
 import StrikeoutSearch from "../components/StrikeoutSearch";
 import {rememberFlight} from "./flightStats";
 import {useDiamondIdentity} from "./identity";
+import {shareResult} from "../utils/shareResult";
 import FlightResults from "./FlightResults";
 import { gameResultActionSx } from "../components/gameResultActions";
 import { colors } from "../theme/colors";
@@ -267,6 +268,7 @@ function FlightSession({dbUser,identityLoading}) {
     document.addEventListener("visibilitychange",tick);
     return ()=>{clearTimeout(timer);document.removeEventListener("visibilitychange",tick);};
   }, [flight, busy, request, round, error]);
+  const gameUrl = "https://www.diamondtrivia.app/mlb-krillion";
   const share = async () => {
     const text =
       (flight.practice ? "MLB Krillion practice · " : "MLB Krillion · ") +
@@ -280,11 +282,13 @@ function FlightSession({dbUser,identityLoading}) {
       " km · " +
       results.filter((r) => r.valid).length +
       "/7 correct";
+    setShareFallback("");
+    setCopied(false);
     try {
-      await navigator.clipboard.writeText(text);
-      setCopied(true);
+      const result = await shareResult({game:"mlb-krillion", title:"MLB Krillion", text, gameUrl});
+      setCopied(result === "copied");
     } catch {
-      setShareFallback(text);
+      setShareFallback(text + "\n\n" + gameUrl);
     }
   };
   const shownGain = !latest || telemetry.round!==round ? 0 : telemetry.progress>=1 ? latest.km
@@ -438,7 +442,7 @@ function FlightSession({dbUser,identityLoading}) {
           </div>
           {!begin && <FlightPassage height={latest && (telemetry.round!==round || !telemetry.pastMidpoint) ? altitude.start : altitude.end} />}
           </>}
-          {ending==="results" && <FlightResults userID={dbUser?.id} flight={flight} km={km} layer={layer[1]} busy={busy} error={error} onRetry={()=>request({type:"retry"})} onOfficial={()=>{practiceMode.current=false;sessionStorage.removeItem("diamond-krillion-practice");request();}} onShare={share} copied={copied} shareFallback={shareFallback}/>}
+          {ending==="results" && <FlightResults userID={dbUser?.id} flight={flight} km={km} layer={layer[1]} busy={busy} error={error} onRetry={()=>request({type:"retry"})} onOfficial={()=>{practiceMode.current=false;sessionStorage.removeItem("diamond-krillion-practice");request();}} gameUrl={gameUrl} onShare={share} copied={copied} shareFallback={shareFallback}/>}
         </section>
       </div>
     </GameKeyboardScope>

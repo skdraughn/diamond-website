@@ -91,8 +91,8 @@ try{
       const id=Object.keys(board.rounds[round].answers)[0];
       const [,name,pos,start,end]=roster.find(row=>row[0]===id);
       await page.getByPlaceholder("Type a player name...").fill(name);
-      const match=page.getByRole("listitem").filter({has:page.getByText(name,{exact:true})})
-        .filter({has:page.getByText(pos,{exact:true})}).filter({hasText:start+" - "+end});
+      const match=page.getByRole("button").filter({has:page.getByText(name,{exact:true})})
+        .filter({hasText:start+" - "+end+(pos?" | "+pos:"")});
       await match.click();
       if(round<6)await page.getByRole("button",{name:new RegExp("Play round "+(round+2))}).click();
     }

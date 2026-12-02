@@ -102,10 +102,6 @@
   margin: 17px 0 6px;
   max-width: 400px;
 }
-.picker :global(.MuiPaper-root) {
-  max-height: 195px;
-  overflow-y: auto;
-}
 .reveal > span {
   color: #d5dce7;
   font-weight: 600;
@@ -487,7 +483,6 @@
 }
 @media(max-height:540px) {
   .world[data-immersive="true"] .action { margin-top:8px; }
-  .world[data-immersive="true"] .picker :global(.MuiPaper-root) { max-height:100px; }
   .telemetry {padding-top:45px; padding-bottom:10px;}
   .telemetry p {font-size:11px;}
 }
@@ -747,12 +742,12 @@ button.logRow{cursor:pointer;background:transparent}
   gap:16px;padding:0 10px;min-height:0;flex:none;color:white;
 }
 .roundPanel .promptBody,.roundPanel .reveal{width:100%;min-width:0;text-align:center}
-.world .roundPanel :is(h2,p,.tier,.gain,dt,dd){text-shadow:0 1px 3px #07111b75}
+.world .roundPanel :is(h2,.reveal p,.tier,.gain,dt,dd){text-shadow:0 1px 3px #07111b75}
 .world .roundPanel .promptBody h2{margin:0;text-wrap:balance;font-size:clamp(20px,2.2vw,32px);line-height:1.16}
 .world[data-immersive="true"] .roundPanel .picker{
   width:100%;max-width:420px;display:grid;grid-template-columns:var(--clock-size,43px) minmax(0,1fr);align-items:start;gap:8px;margin:0;text-align:left;
 }
-.roundPanel .picker>div:last-child{min-width:0;margin-bottom:0}
+.roundPanel .picker>div:last-child{min-width:0}
 .roundPanel .reveal{display:grid;justify-items:stretch;gap:0;width:min(390px,100%);overflow:hidden;border-radius:12px;background:#152537;text-align:left}
 .answerHeader{display:flex;align-items:center;gap:10px;background:color-mix(in srgb,var(--tier-color) 45%,#142434);padding-inline:12px}
 @media(prefers-reduced-motion:no-preference){.answerHeader{transition:background-color 180ms ease-out}}
@@ -776,12 +771,7 @@ button.logRow{cursor:pointer;background:transparent}
   .world[data-immersive="true"] .roundPanel{gap:8px}
   .roundPanel .reveal .answerPortrait{height:50px;width:70px}
 }
-@media(max-width:700px) and (min-height:601px){
-  .roundPanel .picker :global(.MuiPaper-root){max-height:min(150px,18svh)}
-
-}
 @media(max-height:620px) and (min-aspect-ratio:3/2){
-  .world[data-immersive="true"] .picker :global(.MuiPaper-root){max-height:16svh}
   .world[data-immersive="true"] > .passage{right:12px;width:35%}
   .previewVideo{max-width:54dvh}
 }
@@ -844,10 +834,6 @@ button.logRow{cursor:pointer;background:transparent}
 }
 :global(body):has(.world[data-immersive="true"]) :global([data-grillion-video="corner"]) {
   visibility: visible !important;
-}
-
-.picker img[width="34"]:not([data-portrait-loaded]) {
-  background: center / contain no-repeat url("/player-headshot-placeholder.webp");
 }
 
 /* The live question follows the scoreboard and its round indicators in normal flow. */

@@ -15,7 +15,6 @@ import { followBall, flightBoostTier, flightMach, flightMph, throwMotion, lunarM
 import { defaultTrail,drawTrail,jetLength,trailOptions } from "./flameTrails";
 import { tierMarkers,tierColors } from "./rarity";
 
-import {crossingArt,preloadCrossings} from "./crossingArt";
 import {layers} from "./layers";
 
 export const flightDefaults = Object.freeze({spin:1, speed:1, flame:1, flow:1, boom:1, wobble:1});
@@ -41,7 +40,6 @@ export default function FlightScene({ version=6, pickingOpening=false, originKm=
     if (!c || !ink) return;
     const batter=new Image();
     batter.src="/mlb-krillion/swing.webp";
-    preloadCrossings();
     preloadFlightCels();preloadFuel();
     const stopWarming=warmHaloSheets(tierMarkers(100).map(([,name])=>tierColors[name]));
     const stopWarmingSky=warmNorthernLights();
@@ -163,22 +161,21 @@ export default function FlightScene({ version=6, pickingOpening=false, originKm=
     });
     if(world)layoutObserver.observe(world,{subtree:true,childList:true,attributes:true,attributeFilter:["class","style","data-immersive","data-phase","data-after-throw","data-stacked-flight"]});
     window.addEventListener("scroll",dirtyLayout);
-    let sceneScale=1, slowFrames=0;
     function resize() {
       dirtyLayout();
       rulerCamera=undefined;
       // The drawing buffer follows layout size, independent of entrance effects.
       w = canvas.clientWidth;
       h = canvas.clientHeight;
-      const d = Math.min(devicePixelRatio, 1.5, Math.sqrt(1600000 / Math.max(1,w*h)));
-      const sceneDpr=d*sceneScale;
-      if(canvas.width===Math.floor(w*sceneDpr) && canvas.height===Math.floor(h*sceneDpr)
-        && overlay.width===Math.floor(w*d) && overlay.height===Math.floor(h*d))return;
-      canvas.width=w*sceneDpr; canvas.height=h*sceneDpr;
-      c.setTransform(canvas.width/w,0,0,canvas.height/h,0,0);
-      overlay.width=w*d; overlay.height=h*d; ink.setTransform(overlay.width/w,0,0,overlay.height/h,0,0);
-
-      c.imageSmoothingQuality = "low";
+      if(!w || !h)return;
+      const pixelWidth=Math.round(w*devicePixelRatio),pixelHeight=Math.round(h*devicePixelRatio);
+      if(canvas.width===pixelWidth && canvas.height===pixelHeight)return;
+      for(const ctx of [c,ink]){
+        ctx.canvas.width=pixelWidth;
+        ctx.canvas.height=pixelHeight;
+        ctx.setTransform(pixelWidth/w,0,0,pixelHeight/h,0,0);
+        ctx.imageSmoothingQuality="medium";
+      }
     }
     const observer = new ResizeObserver(resize);
     observer.observe(canvas);
@@ -190,14 +187,6 @@ export default function FlightScene({ version=6, pickingOpening=false, originKm=
         return;
       }
       paintedIdle=false;
-      // Keep text and ruler sharp while reducing scenery fill cost on slower devices.
-      if(last && state.current.started && ms-last<250 && ms-last>32)slowFrames++;
-      else slowFrames=Math.max(0,slowFrames-1);
-      if(slowFrames>=5 && sceneScale>.65){
-        sceneScale=Math.max(.65,sceneScale-.18);
-        slowFrames=0;
-        resize();
-      }
       const t = reduce.matches ? 0 : ms / 1000,
         dt = Math.max(0, Math.min(.04,(ms-last)/1000));
       const controls=tuningRef.current;
@@ -504,14 +493,13 @@ export default function FlightScene({ version=6, pickingOpening=false, originKm=
             paintedLines.push(lineY);
           }
           const right=rulerX-16;
-          const art=crossingArt(label,accent);
           c.font=`italic 800 ${size}px system-ui`;
-          const measured=art ? null : c.measureText(label);
-          const idealWidth=Math.min(right-10,w*(mobile ? .50 : .28),art ? size*art.width/art.height : measured.width+6);
+          const measured=c.measureText(label);
+          const idealWidth=Math.min(right-10,w*(mobile ? .50 : .28),measured.width+6);
           const leftLane=obstacles[0].left-12;
           const width=stacked && kind==="tier" && leftLane>=idealWidth*.7
             ? Math.min(idealWidth,leftLane) : idealWidth;
-          const height=art ? width*art.height/art.width : size*1.2;
+          const height=size*1.2;
           const fit=(y,reserved)=>kind==="tier"
             ? placeCaption(width,height,right,y+6+height,h,reserved,y+6)
             : placeCaption(width,height,right,y-6,h,reserved);
@@ -540,14 +528,10 @@ export default function FlightScene({ version=6, pickingOpening=false, originKm=
             obstacles.push(box);
             ink.save();
             ink.globalAlpha=opacity;
-            if(art)ink.drawImage(art,box.left,box.top,width,height);
-            else{
-              ink.font=c.font;ink.textAlign="left";ink.textBaseline="middle";ink.fillStyle=accent;
-              ink.fillText(label,box.left+2,box.top+height/2,width-6);
-            }
+            ink.font=c.font;ink.textAlign="left";ink.textBaseline="middle";ink.fillStyle=accent;
+            ink.fillText(label,box.left+2,box.top+height/2,width-6);
             ink.restore();
-            // Include overhanging italic glyphs when the painted mask is still loading.
-            const pad=art ? 2 : size*.35+2;
+            const pad=size*.35+2;
             captionRects.push({left:box.left-pad,top:box.top-pad,width:width+2*pad,height:height+2*pad});
           }
           c.restore();

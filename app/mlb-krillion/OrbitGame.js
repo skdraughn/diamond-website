@@ -7,7 +7,7 @@ import { ArrowUpRight } from "lucide-react";
 
 import GameKeyboardScope, { GameKey } from "../components/GameKeyboardScope";
 import useGameAnalytics from "../hooks/useGameAnalytics";
-import PlayerSearch from "../components/PlayerSearch";
+import StrikeoutSearch from "../components/StrikeoutSearch";
 import {rememberFlight} from "./flightStats";
 import {useDiamondIdentity} from "./identity";
 import FlightResults from "./FlightResults";
@@ -362,17 +362,14 @@ function FlightSession({dbUser,identityLoading}) {
                 </div>
                 <div className={s.picker} ref={pickerRef}>
                   <RoundClock roundMs={flight.roundMs} deadline={flight.deadline} offset={offset} remaining={preview ? null : flight.lastRemainingMs} />
-                  <PlayerSearch
+                  <StrikeoutSearch
                     key={round}
-                    triviaPlayers={directory || []}
-                    handleSelectPlayer={(p) =>
+                    players={directory || []}
+                    onSelect={(p) =>
                       request({ type: "pick", round, id: p.id })
                     }
-                    inlineResults
-                    inputBackgroundColor={colors.background}
                     disabled={busy}
                     onInputChange={flight.pickRejected ? ()=>setFlight(current=>({...current,pickRejected:false})) : undefined}
-                    accentColor={flight.pickRejected ? "#ff808a" : colors.primary}
                   />
                 </div>
                 {flight.pickRejected && <small className={s.rejectedPick} role="status">That player doesn’t fit. Try another.</small>}

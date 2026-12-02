@@ -189,8 +189,7 @@ export default function FlightScene({ version=6, pickingOpening=false, originKm=
       }
       paintedIdle=false;
       const t = reduce.matches ? 0 : ms / 1000,
-        elapsed = Math.max(0,(ms-last)/1000),
-        dt = Math.min(.04,elapsed);
+        dt = Math.max(0,Math.min(.04,(ms-last)/1000));
       const controls=tuningRef.current;
       last = ms;
       for(const rect of captionRects)ink.clearRect(rect.left,rect.top,rect.width,rect.height);
@@ -308,7 +307,7 @@ export default function FlightScene({ version=6, pickingOpening=false, originKm=
       // Interpolate the throw in world space. Directly easing kilometers
       // would cover the entire field in the first frame of a big gain.
       if (!missed && flying && ascentDuration && flight>=releaseFrame && !beforeRelease){
-        ascentTime=Math.min(ascentDuration,ascentTime+elapsed*controls.speed);
+        ascentTime=Math.min(ascentDuration,ascentTime+dt*controls.speed);
       }
       const startTrack=trackAt(ascentStart), endTrack=trackAt(target);
       const moonTrack=1+project(sceneryOffset(lunarKm));

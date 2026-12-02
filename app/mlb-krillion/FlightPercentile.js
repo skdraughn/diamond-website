@@ -7,6 +7,7 @@ export default memo(function FlightPercentile({board,projection,estimated=true})
   const me=board.find(row=>row.you);
   if(!me)return null;
   const scores=projection??board.map(row=>row.total).sort((a,b)=>a-b);
+  if(!scores.length)return null;
   const below=scores.filter(v=>v<me.total).length;
   const raw=100*below/Math.max(1,scores.length);
   const rank=estimated?Math.round(raw/5)*5:Math.round(raw);

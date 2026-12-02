@@ -6,7 +6,7 @@ import {officialAttempt} from "../../mlb-krillion/dailyAttempt.server";
 import {boardRoundMs,legacyRoundMs} from "../../mlb-krillion/roundTimer";
 import {chartCourse,projectedScores,roundAnswers,dayKey,score} from "../../mlb-krillion/flight";
 import {loadBoard} from "../../mlb-krillion/board.server";
-import {accountStore,diamondProfile} from "../../mlb-krillion/account.server";
+import {accountStore,diamondProfile,finisherScores} from "../../mlb-krillion/account.server";
 
 import {signingKey} from "../../mlb-krillion/publication.server";
 
@@ -77,13 +77,14 @@ async function handle(req){
   const prompts=board.prompts;
   const results=chartCourse((run?.picks??[]).map((id,i)=>score(prompts[i],id)));
   const i=results.length,finished=i===7,total=results.reduce((sum,r)=>sum+r.km,0);
-  const projection=finished?projectedScores(prompts):undefined;
   let rewards=null;
   if(finished && account && !practice){
+    const projection=projectedScores(prompts);
     const band=Math.round(1000*projection.filter(km=>km<total).length/projection.length);
     const points=results.some(r=>r.valid)?(band>=900?80:band>=700?50:25):0;
     rewards={points:await account.settle(points,total,results.filter(r=>r.valid).length)};
   }
+  const projection=finished?await finisherScores(day):undefined;
   const questions=prompts.map(({text,range})=>({text,range}));
   const attemptID=userID?day+"/"+userID:guest?.attemptID??randomUUID();
   const res=reply({day,boardChecksum:board.digest,now:Date.now(),practice,started:!!run,attemptID:run && !practice?attemptID:null,version:run?.version,
@@ -96,7 +97,7 @@ async function handle(req){
     pickRejected:action.type==="pick" && !!run?.deadline && action.round===i,
     roundMs:run?run.roundMs??legacyRoundMs:boardRoundMs(day),deadline:run?.deadline??null,
     lastRemainingMs:run?.lastRemainingMs??null,results,questions,prompt:run?questions[run.deadline?i:i-1]:null,
-    board:finished?[{you:true,total}]:[],...(finished?{projection,estimated:true,rewards,
+    board:finished?[{you:true,total}]:[],...(finished?{projection,estimated:false,rewards,
     history:account?await account.history():null,roundAnswers:prompts.map((prompt,index)=>roundAnswers(prompt,run.picks[index]))}:{})});
   if(!practice && (reset || (userID && guest)))res.cookies.delete(cookieName);
   else if((practice || !userID) && run){

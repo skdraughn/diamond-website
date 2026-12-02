@@ -106,3 +106,21 @@ test("publication rejects a mismatched pin and corrupted board or roster bytes",
     await assert.rejects(load("2026-12-02"),/checksum/);
   }
 });
+
+test("finisher scores use every page of the daily MLB standings and keep zero scores", async () => {
+  const {readFinisherScores} = await import("../../app/mlb-krillion/accountStore.mjs");
+  const cursor = {id:"previous-page"};
+  const pages = [
+    {Items:[{primaryValue:100},{primaryValue:0}],LastEvaluatedKey:cursor},
+    {Items:[{primaryValue:100},{primaryValue:25},{}]},
+  ];
+  const client = {async send({input}){
+    assert.equal(input.IndexName,"byScopeAndRank");
+    assert.equal(input.ExpressionAttributeValues[":scope"],"MLB_KRILLION#2026-12-01");
+    assert.equal(input.ProjectionExpression,"primaryValue");
+    assert.equal(input.ExclusiveStartKey,pages.length===2 ? undefined : cursor);
+    return pages.shift();
+  }};
+  assert.deepEqual(await readFinisherScores(client,"standings","2026-12-01"),[0,25,100,100]);
+  assert.deepEqual(await readFinisherScores({send:async()=>({Items:[]})},"standings","2026-12-02"),[]);
+});

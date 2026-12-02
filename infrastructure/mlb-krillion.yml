@@ -41,6 +41,9 @@ Resources:
                 Action: dynamodb:PutItem
                 Resource: !Sub 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/DailyGameLeaderboardEntry-w4he56fwurcchnasluvbkmeire-prod'
               - Effect: Allow
+                Action: dynamodb:Query
+                Resource: !Sub 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/DailyGameLeaderboardEntry-w4he56fwurcchnasluvbkmeire-prod/index/byScopeAndRank'
+              - Effect: Allow
                 Action: [dynamodb:GetItem, dynamodb:UpdateItem]
                 Resource: !Sub 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/User-w4he56fwurcchnasluvbkmeire-prod'
               - Effect: Allow

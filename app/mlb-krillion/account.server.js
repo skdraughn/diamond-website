@@ -1,7 +1,7 @@
 import {DynamoDBClient} from "@aws-sdk/client-dynamodb";
 import {DynamoDBDocumentClient} from "@aws-sdk/lib-dynamodb";
 import {CognitoJwtVerifier} from "aws-jwt-verify";
-import {createAccountStore} from "./accountStore.mjs";
+import {createAccountStore,readFinisherScores} from "./accountStore.mjs";
 import config from "../../src/aws-exports.js";
 
 const db = DynamoDBDocumentClient.from(new DynamoDBClient({region:config.aws_project_region}));
@@ -20,11 +20,20 @@ export async function diamondProfile(token){
   return claims.sub;
 }
 
+const tables={
+  attempts:process.env.MLB_KRILLION_ATTEMPTS_TABLE || "UserMLBKrillionGame-w4he56fwurcchnasluvbkmeire-prod",
+  leaderboard:process.env.MLB_KRILLION_LEADERBOARD_TABLE || "DailyGameLeaderboardEntry-w4he56fwurcchnasluvbkmeire-prod",
+  users:process.env.MLB_KRILLION_USERS_TABLE || "User-w4he56fwurcchnasluvbkmeire-prod",
+};
+
+export async function finisherScores(day){
+  try{return await readFinisherScores(db,tables.leaderboard,day);}
+  catch(error){
+    console.warn("MLB Krillion finisher scores unavailable",error.name);
+    return [];
+  }
+}
+
 export function accountStore(user,day,boardHash,guestID){
-  const tables={
-    attempts:process.env.MLB_KRILLION_ATTEMPTS_TABLE || "UserMLBKrillionGame-w4he56fwurcchnasluvbkmeire-prod",
-    leaderboard:process.env.MLB_KRILLION_LEADERBOARD_TABLE || "DailyGameLeaderboardEntry-w4he56fwurcchnasluvbkmeire-prod",
-    users:process.env.MLB_KRILLION_USERS_TABLE || "User-w4he56fwurcchnasluvbkmeire-prod",
-  };
   return createAccountStore(db,tables,user,day,boardHash,guestID);
 }

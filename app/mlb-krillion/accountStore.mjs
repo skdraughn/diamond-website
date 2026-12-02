@@ -3,8 +3,31 @@ import { GetCommand, PutCommand, QueryCommand, TransactWriteCommand } from "@aws
 const totalRounds = 7;
 const gameType = "MLB_KRILLION";
 
+const leaderboardScope = day => `${gameType}#${day}`;
+
+export async function readFinisherScores(client, table, day) {
+  const scores = [];
+  const abortSignal = AbortSignal.timeout(6000);
+  let cursor;
+  do {
+    const page = await client.send(new QueryCommand({
+      TableName: table,
+      IndexName: "byScopeAndRank",
+      KeyConditionExpression: "scopeKey = :scope",
+      ExpressionAttributeValues: { ":scope": leaderboardScope(day) },
+      ProjectionExpression: "primaryValue",
+      ExclusiveStartKey: cursor,
+    }), { abortSignal });
+    for (const { primaryValue } of page.Items ?? []) {
+      if (Number.isFinite(primaryValue) && primaryValue >= 0) scores.push(primaryValue);
+    }
+    cursor = page.LastEvaluatedKey;
+  } while (cursor);
+  return scores.sort((a, b) => a - b);
+}
+
 export function dailyEntry({ day, userID, username, gridiron, total, correct, elapsedMs, stamp }) {
-  const scopeKey = `${gameType}#${day}`;
+  const scopeKey = leaderboardScope(day);
   const pad = value => String(value).padStart(7, "0");
   return {
     id: `${scopeKey}#${userID}`,

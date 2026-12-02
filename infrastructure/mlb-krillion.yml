@@ -1,81 +1,51 @@
 AWSTemplateFormatVersion: '2010-09-09'
-Description: Diamond MLB Krillion private boards, attempts, signing key and application runtime access.
+Description: Dedicated Amplify SSR identity for Diamond MLB Krillion.
 Parameters:
-  DiamondUserPool:
-    Type: String
-  ComputeRoleName:
-    Type: String
-  DiamondUserTable:
+  AmplifyAppId:
     Type: String
 Resources:
-  DiamondWebClient:
-    Type: AWS::Cognito::UserPoolClient
-    Properties:
-      ClientName: diamond-website
-      UserPoolId: !Ref DiamondUserPool
-      GenerateSecret: false
-      AllowedOAuthFlowsUserPoolClient: true
-      AllowedOAuthFlows: [code]
-      AllowedOAuthScopes: [openid, email, profile]
-      SupportedIdentityProviders: [COGNITO, Google, SignInWithApple]
-      CallbackURLs: [https://www.diamondtrivia.app/mlb-krillion]
-      LogoutURLs: [https://www.diamondtrivia.app/mlb-krillion]
-      ExplicitAuthFlows: [ALLOW_USER_SRP_AUTH, ALLOW_REFRESH_TOKEN_AUTH]
-      PreventUserExistenceErrors: ENABLED
-  Attempts:
-    Type: AWS::DynamoDB::Table
-    DeletionPolicy: Retain
-    UpdateReplacePolicy: Retain
-    Properties:
-      BillingMode: PAY_PER_REQUEST
-      AttributeDefinitions: [{AttributeName: id, AttributeType: S}]
-      KeySchema: [{AttributeName: id, KeyType: HASH}]
-      PointInTimeRecoverySpecification: {PointInTimeRecoveryEnabled: true}
-  Boards:
-    Type: AWS::S3::Bucket
-    DeletionPolicy: Retain
-    UpdateReplacePolicy: Retain
-    Properties:
-      BucketEncryption:
-        ServerSideEncryptionConfiguration:
-          - ServerSideEncryptionByDefault: {SSEAlgorithm: AES256}
-      VersioningConfiguration: {Status: Enabled}
-      PublicAccessBlockConfiguration:
-        BlockPublicAcls: true
-        BlockPublicPolicy: true
-        IgnorePublicAcls: true
-        RestrictPublicBuckets: true
   SigningKey:
     Type: AWS::SecretsManager::Secret
     DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
     Properties:
+      Name: diamond/mlb-krillion/guest-signing
       GenerateSecretString: {PasswordLength: 64, ExcludePunctuation: true}
-  RuntimeAccess:
-    Type: AWS::IAM::Policy
+  Scorer:
+    Type: AWS::IAM::Role
     Properties:
-      PolicyName: DiamondMlbKrillionRuntime
-      Roles: [!Ref ComputeRoleName]
-      PolicyDocument:
+      RoleName: DiamondMLBKrillionScorer
+      AssumeRolePolicyDocument:
         Version: '2012-10-17'
         Statement:
           - Effect: Allow
-            Action: [dynamodb:GetItem, dynamodb:UpdateItem, dynamodb:PutItem]
-            Resource: !GetAtt Attempts.Arn
-          - Effect: Allow
-            Action: dynamodb:UpdateItem
-            Resource: !Sub arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${DiamondUserTable}
+            Principal: {Service: amplify.amazonaws.com}
+            Action: sts:AssumeRole
             Condition:
-              ForAllValues:StringEquals:
-                dynamodb:Attributes: [id, gridiron]
-          - Effect: Allow
-            Action: s3:GetObject
-            Resource: !Sub '${Boards.Arn}/mlb-krillion/v1/*'
-          - Effect: Allow
-            Action: secretsmanager:GetSecretValue
-            Resource: !Ref SigningKey
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+              ArnLike:
+                aws:SourceArn: !Sub 'arn:${AWS::Partition}:amplify:${AWS::Region}:${AWS::AccountId}:apps/${AmplifyAppId}*'
+      Policies:
+        - PolicyName: OfficialFlight
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem]
+                Resource: !Sub 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/UserMLBKrillionGame-w4he56fwurcchnasluvbkmeire-prod'
+              - Effect: Allow
+                Action: dynamodb:Query
+                Resource: !Sub 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/UserMLBKrillionGame-w4he56fwurcchnasluvbkmeire-prod/index/byUserAndGame'
+              - Effect: Allow
+                Action: dynamodb:PutItem
+                Resource: !Sub 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/DailyGameLeaderboardEntry-w4he56fwurcchnasluvbkmeire-prod'
+              - Effect: Allow
+                Action: [dynamodb:GetItem, dynamodb:UpdateItem]
+                Resource: !Sub 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/User-w4he56fwurcchnasluvbkmeire-prod'
+              - Effect: Allow
+                Action: secretsmanager:GetSecretValue
+                Resource: !Ref SigningKey
 Outputs:
-  WebClientId: {Value: !Ref DiamondWebClient}
-  AttemptsTable: {Value: !Ref Attempts}
-  BoardBucket: {Value: !Ref Boards}
+  ComputeRoleArn: {Value: !GetAtt Scorer.Arn}
   SecretArn: {Value: !Ref SigningKey}
-  UsersTable: {Value: !Ref DiamondUserTable}

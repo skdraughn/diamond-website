@@ -8,6 +8,7 @@ import {flightTier,tierColors} from "./rarity";
 import {formatKm} from "./routeScale";
 import s from "./orbit.module.css";
 
+import FlightStandings from "./FlightStandings";
 import {ChevronDown} from "lucide-react";
 import {ordinal} from "./ordinal";
 import {flightTotals,localFlights} from "./flightStats";
@@ -76,6 +77,7 @@ export default function FlightResults({flight,userID,km,layer,onRetry,onOfficial
     </header>
     <FlightPercentile board={flight.board} projection={flight.projection} estimated={flight.estimated}/>
     {flight.rewards && <p>{flight.rewards.points} Diamond points earned</p>}
+    {userID && !flight.practice && <FlightStandings key={userID+flight.day} day={flight.day} userID={userID}/>}
     <RankedStats userID={userID} history={flight.history}/>
     <Box component="nav" aria-label="Flight actions" sx={{...gameResultRowSx,my:2}}>
       {flight.practice && <Button onClick={onOfficial}>Daily result</Button>}

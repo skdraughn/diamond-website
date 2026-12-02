@@ -1,44 +1,17 @@
 import scenerySizes from "./scenerySizes.js";
 import {drawStars,drawAuroralFolds,drawNorthernLights} from "./upperSky.js";
 // Heights are measured in screens so a phone and a laptop travel the same route.
-const bands = [
-  { top:12, screens:16 },
-  { top:50, screens:18 },
-  { top:85, screens:15 },
-  { top:100, screens:12 },
-  { top:160, screens:14 },
-  { top:400, screens:16 },
-  { top:700, screens:12 }, { top:2000, screens:5 }, { top:10000, screens:7 },
-  { top:35786, screens:6 }, { top:36000, screens:1 }, { top:384400, screens:7 }, { top:406771, screens:2 }, { top:1.5e6, screens:3 }, { top:150e6, screens:5 },
-  { top:1.65e9, screens:5 }, { top:4.8e9, screens:4 }, { top:18.5e9, screens:4 },
-  { top:300e9, screens:4 }, { top:15e12, screens:6 },
-];
+const screensPerKm = 16 / 12;
 
 export function sceneryOffset(km) {
-  let bottom = 0, distance = 0;
-  for (const band of bands) {
-    const part = (km-bottom)/(band.top-bottom);
-    distance += band.screens * Math.max(0,Math.min(1,part));
-    if (km <= band.top) break;
-    bottom = band.top;
-  }
-  return distance;
+  return Math.max(0, km) * screensPerKm;
 }
 
-export function kmAtSceneryOffset(screens){
-  let base=0;
-  for(const band of bands){
-    if(screens<=band.screens){
-      const fraction=Math.max(0,screens/band.screens);
-      return base+(band.top-base)*fraction;
-    }
-    screens-=band.screens;base=band.top;
-  }
-  return base;
+export function kmAtSceneryOffset(screens) {
+  return Math.max(0, screens) / screensPerKm;
 }
 
-// Ground-level pixels are calibrated to the quarterback. At ten meters the
-// camera enters the atmospheric map, whose slope is constant within each band.
+// Match the athlete's scale through the first ten meters, then use the flight scale.
 export function fieldProjection(fieldSpan, handKm) {
   const fieldTop = .01;
   const fieldEdge = (fieldTop - handKm) / fieldSpan;

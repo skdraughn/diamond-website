@@ -8,7 +8,7 @@ import {warmNorthernLights} from "./upperSky";
 import {preloadFuel,warmHaloSheets,drawFuel,drawRingVariant} from "./fuelCels";
 import {preloadFlightCels,burstDuration} from "./flightCels";
 import { drawSpeed, drawCompression, drawLaunchBurst } from "./flightEffects";
-import {groundLayout, paintGroundPlate} from "./groundPlate";
+import {batterSpriteHeight, groundLayout, paintGroundPlate} from "./groundPlate";
 import { createAtmosphereTrack, sceneryOffset,fieldProjection,tapeInk } from "./ascentBackdrop";
 import { followBall, flightBoostTier, flightMach, flightMph, throwMotion, lunarMotion, lunarKm, planTierFlight, sampleTierFlight,flightSeconds,destinationLineVisible } from "./verticalFlight";
 
@@ -39,7 +39,7 @@ export default function FlightScene({ version=6, pickingOpening=false, originKm=
     const overlay=inkRef.current, ink=overlay.getContext("2d");
     if (!c || !ink) return;
     const batter=new Image();
-    batter.src="/mlb-krillion/swing.webp";
+    batter.src="/mlb-krillion/swing-lofted.webp";
     preloadFlightCels();preloadFuel();
     const stopWarming=warmHaloSheets(tierMarkers(100).map(([,name])=>tierColors[name]));
     const stopWarmingSky=warmNorthernLights();
@@ -122,7 +122,7 @@ export default function FlightScene({ version=6, pickingOpening=false, originKm=
     function prepareGround(immersive) {
       if (!stadium.naturalWidth || !w || !h) return;
       if(groundPlate.width!==canvas.width || groundPlate.height!==canvas.height || groundImmersive!==immersive) {
-        paintGroundPlate(groundPlate, stadium, canvas.width, canvas.height, immersive);
+        paintGroundPlate(groundPlate, stadium, canvas.width, canvas.height, immersive, h);
         groundImmersive=immersive;
       }
     }
@@ -251,7 +251,7 @@ export default function FlightScene({ version=6, pickingOpening=false, originKm=
       // The atmosphere starts with an opaque full-frame sky.
       const mobile = w < 650;
       if(layoutDirty)measureLayout();
-      const spriteH=.7*Math.min(h*.62,456);
+      const spriteH=batterSpriteHeight(h);
       const gutter=mobile ? 4 : 16;
       const laneLeft=cardRight+gutter;
       const laneRight=w-gutter;
@@ -259,10 +259,11 @@ export default function FlightScene({ version=6, pickingOpening=false, originKm=
       if(world && world.hasAttribute("data-stacked-flight")!==stacked)
         world.toggleAttribute("data-stacked-flight",stacked);
       // Sweet spot in the contact cell of the registered 4 × 2 batter atlas.
-      const contactX=.14,contactY=.43;
+      // On B's sixth cel the barrel surface is at (63,222). Offset the
+      // ball center one painted radius along the surface normal.
+      const contactX=59/400,contactY=209/400;
       const immersive=world?.dataset.immersive==="true";
       const {footX, footY:groundFoot}=groundLayout(stadium,w,h,immersive);
-      // The wrist opens at (131, 36) in the first empty-hand frame.
       const releaseY = groundFoot - spriteH * (1-contactY);
       const releaseX = footX + spriteH * (contactX-.5);
 
@@ -560,7 +561,7 @@ export default function FlightScene({ version=6, pickingOpening=false, originKm=
         if (flying && !lifting && flight < releaseFrame && baseball.naturalWidth) {
           const approach = 1-Math.max(0,flight)/releaseFrame;
           const diameter = spriteH * .074;
-          c.drawImage(baseball,0,0,72,72,releaseX-approach*approach*w*.55-diameter/2,
+          c.drawImage(baseball,0,0,72,72,releaseX-approach*w*.55-diameter/2,
             releaseY+camera*h-diameter/2,diameter,diameter);
         }
       }

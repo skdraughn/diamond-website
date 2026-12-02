@@ -163,7 +163,7 @@ function FlightSession({dbUser,identityLoading}) {
       let receivedAt;
       const [res, players] = await Promise.all([
         fetch(
-          (action?.type==="retry" || practiceMode.current) ? "/api/mlb-krillion?mode=practice" : "/api/mlb-krillion",
+          (action?.type!=="reset" && (action?.type==="retry" || practiceMode.current)) ? "/api/mlb-krillion?mode=practice" : "/api/mlb-krillion",
           action
             ? {
                 method: "POST",
@@ -172,11 +172,12 @@ function FlightSession({dbUser,identityLoading}) {
               }
             : { cache: "no-store",headers },
         ).then(response=>{receivedAt=performance.now();return response;}),
-        action ? null : fetch(`/api/mlb-krillion?directory=3&day=${easternDateKey(Date.now())}`),
+        action ? null : fetch(`/api/mlb-krillion?directory=3&day=${easternDateKey(Date.now())}`,{headers}),
       ]);
       if(!mounted.current)return;
       if (players) {
         if (!players.ok) throw Error((await players.json()).error);
+        if(res.ok && players.headers.get("X-Krillion-Board-Checksum")!==(await res.clone().json()).boardChecksum)throw Error("The board changed. Reconnect to reload the player list.");
         setDirectory(await players.json());
       }
       if(res.status===409){
@@ -215,6 +216,11 @@ function FlightSession({dbUser,identityLoading}) {
         setImmersive(true);
       }
       if(action?.type==="reset" && !state.started){
+        practiceMode.current=false;
+        sessionStorage.removeItem("diamond-krillion-practice");
+        setImmersive(false);
+        setResume(previous=>({revision:previous.revision+1,round:0}));
+        setTelemetry({km:0,mph:0,round:0});
         setEnding(null);
         setCopied(false);
         setShareFallback("");
@@ -310,15 +316,16 @@ function FlightSession({dbUser,identityLoading}) {
         >
           {ending!=="results" && <div className={s.scenery} aria-hidden="true"><FlightScene pickingOpening={!begin && playing && round===0} key={resume.revision} version={flight?.version} launchKm={latest?.launchKm} originKm={altitude.start} multiplier={latest?.multiplier} landing={Boolean(ending)} onCatch={caught} rarity={latest?.rarity ?? 0} gain={begin ? 0 : latest?.leg ?? 0} reportFrame={reportFrame} km={begin ? 0 : routePosition(altitude.end)} started={!begin && round > 0} streak={begin ? 0 : streak} round={begin ? 0 : round} /></div>}
           {!begin && !playing && round > resume.round && latest && !latest.valid && <div key={round} className={s.impact} aria-hidden="true" />}
-          {process.env.NODE_ENV==="development" && flight?.devAnswers && !ending && (
+          {process.env.NODE_ENV==="development" && flight && (
             <aside className={s.devAnswers} aria-label="Development answers">
-              <strong>Dev answers · Round {flight.devAnswers.round}</strong>
-              {flight.devAnswers.rows.map(({km,tier,player})=>(
+              <strong>{flight.devAnswers ? "Dev answers · Round " + flight.devAnswers.round : "Dev controls"}</strong>
+              {flight.devAnswers?.rows.map(({km,tier,player})=>(
                 <div key={km}><span>{tier}</span>{player
                   ? <button type="button" disabled={busy || !immersive || !flight.deadline}
                       onClick={()=>request({type:"pick",round,id:player.id})}>{player.name}</button>
                   : <small>No qualifier</small>}</div>
               ))}
+              <button type="button" disabled={busy || !!dbUser?.id || !flight.started} onClick={()=>request({type:"reset"})}>Reset flight</button>
             </aside>
           )}
           {ending!=="results" && <header className={s.hud}>

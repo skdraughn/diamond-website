@@ -1,6 +1,25 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {loadBoard} from "../../app/mlb-krillion/board.server.js";
+import {readFile} from "node:fs/promises";
+import {publishedBoardLoader} from "../../app/mlb-krillion/publishedBoard.mjs";
+
+const files=new URL("../../data/mlb-krillion/",import.meta.url);
+const publishedRoot="https://diamondtrivia-public-bucket.s3.us-east-1.amazonaws.com/data/mlb-krillion";
+async function fixtureFetch(url,options){
+  if(options?.method==="POST"){
+    const {date}=JSON.parse(options.body).variables;
+    let items=[];
+    try{
+      const digest=JSON.parse(await readFile(new URL("days/"+date+".json",files)));
+      items=[{date,adLocked:false,payloadSchemaVersion:1,payloadChecksum:digest,payloadURL:publishedRoot+"/"+digest+".json"}];
+    }catch(error){if(error.code!=="ENOENT")throw error;}
+    return Response.json({data:{mlbKrillionGamesByDate:{items,nextToken:null}}});
+  }
+  const key=url.slice(publishedRoot.length+1);
+  return new Response(await readFile(new URL(key.startsWith("rosters/")?key:"boards/"+key,files)));
+}
+const loadBoard=publishedBoardLoader({endpoint:"fixture",apiKey:"fixture",fetcher:fixtureFetch});
+
 import {chartCourse,dayKey,projectedScores,roundAnswers,score} from "../../app/mlb-krillion/flight.js";
 import {sceneryOffset} from "../../app/mlb-krillion/ascentBackdrop.js";
 import {planTierFlight,sampleTierFlight} from "../../app/mlb-krillion/verticalFlight.js";
@@ -76,4 +95,14 @@ test("a Starter from 160 km boosts at 170 and decelerates into each line",()=>{
     assert.ok(Math.abs(distance-(leg.to-start)/(end-start))<1e-10);
   }
   assert.equal(sampleTierFlight(plan,plan.duration).velocity,0);
+});
+
+
+test("publication rejects a mismatched pin and corrupted board or roster bytes",async()=>{
+  await assert.rejects(loadBoard("2026-12-02","0".repeat(64)));
+  for(const corruptRoster of [false,true]){
+    const load=publishedBoardLoader({endpoint:"fixture",apiKey:"fixture",fetcher:(url,options)=>
+      !options && url.includes("/rosters/")===corruptRoster ? new Response("corrupt") : fixtureFetch(url,options)});
+    await assert.rejects(load("2026-12-02"),/checksum/);
+  }
 });

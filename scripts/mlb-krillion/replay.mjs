@@ -42,7 +42,12 @@ try{
     const shot=async name=>{if(evidence)await page.screenshot({path:evidence+"/"+device+"-"+name+".png"});};
     await page.goto(origin+"/mlb-krillion",{waitUntil:"domcontentloaded"});
     const api=await context.request.get(origin+"/api/mlb-krillion");
-    const state=await api.json();assert.equal(state.questions.length,7);assert.equal(state.roundAnswers,undefined);
+    assert.equal(api.status(),200,"Build with NEXT_PUBLIC_MLB_KRILLION_ENABLED=1 for the flight replay.");
+    const state=await api.json();assert.equal(state.questions.length,7);assert.equal(state.devAnswers,undefined);
+    const directory=await context.request.get(origin+"/api/mlb-krillion?directory=1");
+    assert.equal(directory.status(),200);
+    assert.equal(state.boardChecksum,digest);
+    assert.equal(directory.headers()["x-krillion-board-checksum"],digest);
     await page.locator("button[data-ready=true]").waitFor();
     await page.waitForTimeout(260);
     await shot("start");
@@ -54,6 +59,7 @@ try{
         await page.getByText("That player doesn’t fit. Try another.").waitFor();
       }
       if(round===1){
+        await input.waitFor();
         await page.reload({waitUntil:"domcontentloaded"});
         await page.getByRole("button",{name:/Resume game/}).click();
       }
@@ -66,7 +72,14 @@ try{
         await input.fill(name);await page.getByText(name,{exact:true}).last().click();
       }
       if(round===0){await page.waitForTimeout(450);await shot("launch");}
-      if(round<6)await page.getByRole("button",{name:new RegExp("Play round "+(round+2))}).click();
+      if(round<6){
+        const nextRound=page.waitForResponse(response=>
+          response.url().includes("/api/mlb-krillion") && response.request().method()==="POST" &&
+          response.request().postDataJSON()?.type==="next");
+        await page.getByRole("button",{name:new RegExp("Play round "+(round+2))}).click();
+        const state=await (await nextRound).json();
+        assert.ok(state.deadline);
+      }
     }
     await page.getByRole("button",{name:/View final result/}).click();
     await page.getByRole("heading",{name:"Flight result"}).waitFor();

@@ -913,6 +913,6 @@ button.logRow{cursor:pointer;background:transparent}
 .devAnswers button:disabled { opacity:1; cursor:default; }
 .devAnswers button:enabled:hover,.devAnswers button:focus-visible { text-decoration:underline; }
 @media(max-width:760px) {
-  .devAnswers { top:auto; bottom:8px; right:8px; width:min(225px,66%); font-size:12px; }
-  .world[data-phase="launch"]:has(.devAnswers) { padding-bottom:150px; }
+  .devAnswers { top:8px; right:8px; width:min(225px,42%); font-size:12px; }
+
 }

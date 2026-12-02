@@ -64,7 +64,11 @@ async function handle(req){
   let board;
   try{board=await loadBoard(day,(practice && !retry ? previousPractice?.boardHash : null) ?? saved?.boardHash ?? guest?.boardHash);}
   catch{return reply({error:"Today's MLB board is unavailable."},503);}
-  if(url.searchParams.has("directory"))return reply(board.directory);
+  if(url.searchParams.has("directory")){
+    const directory=reply(board.directory);
+    directory.headers.set("X-Krillion-Board-Checksum",board.digest);
+    return directory;
+  }
   const reset=!practice && !userID && process.env.NODE_ENV==="development" && action.type==="reset";
   const account=userID && accountStore(userID,day,board.digest,guest?.attemptID);
   const run=reset?null:await officialAttempt({store:practice?null:account,
@@ -82,7 +86,7 @@ async function handle(req){
   }
   const questions=prompts.map(({text,range})=>({text,range}));
   const attemptID=userID?day+"/"+userID:guest?.attemptID??randomUUID();
-  const res=reply({day,now:Date.now(),practice,started:!!run,attemptID:run && !practice?attemptID:null,version:run?.version,
+  const res=reply({day,boardChecksum:board.digest,now:Date.now(),practice,started:!!run,attemptID:run && !practice?attemptID:null,version:run?.version,
     ...(process.env.NODE_ENV==="development" && !finished ? {
       devAnswers:{round:i+1,rows:tierMarkers(100).reverse().map(([km,tier])=>{
         const option=Object.entries(prompts[i].answers).find(([,evidence])=>evidence[3]===km);

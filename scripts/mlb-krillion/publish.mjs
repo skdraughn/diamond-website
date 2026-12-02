@@ -3,6 +3,10 @@ import {readFile} from "node:fs/promises";
 import {createHash} from "node:crypto";
 import {S3Client,GetObjectCommand,PutObjectCommand} from "@aws-sdk/client-s3";
 
+import {DynamoDBClient} from "@aws-sdk/client-dynamodb";
+import {DynamoDBDocumentClient,PutCommand,GetCommand} from "@aws-sdk/lib-dynamodb";
+import config from "../../src/aws-exports.js";
+
 const [day,option]=process.argv.slice(2);
 if(!/^\d{4}-\d{2}-\d{2}$/.test(day) || (option && option!=="--publish"))throw Error("Usage: node publish.mjs YYYY-MM-DD [--publish]");
 const root=new URL("../../data/mlb-krillion/",import.meta.url);
@@ -21,14 +25,38 @@ for(const clue of board.rounds){
 }
 console.log(day,digest,board.rounds.map(r=>Object.keys(r.answers).length));
 if(option==="--publish"){
-  const Bucket=process.env.MLB_KRILLION_BOARD_BUCKET;
-  if(!Bucket)throw Error("Missing MLB_KRILLION_BOARD_BUCKET");
-  const client=new S3Client({});
-  for(const [key,body] of [[rosterKey,roster],[boardKey,boardBytes],[pointer,dayBytes]]){
-    const Key="mlb-krillion/v1/"+key;
+  const Bucket="diamondtrivia-public-bucket", region="us-east-1";
+  const client=new S3Client({region});
+  const db=DynamoDBDocumentClient.from(new DynamoDBClient({region}));
+  const TableName="MLBKrillionGame-w4he56fwurcchnasluvbkmeire-prod";
+  const publicKey="data/mlb-krillion/"+digest+".json";
+  const payloadURL="https://"+Bucket+".s3."+region+".amazonaws.com/"+publicKey;
+  const query="query CheckPublication($date:AWSDate!){mlbKrillionGamesByDate(date:$date,limit:2){items{id payloadURL payloadChecksum payloadSchemaVersion adLocked} nextToken}}";
+  const response=await fetch(config.aws_appsync_graphqlEndpoint,{method:"POST",headers:{
+    "content-type":"application/json","x-api-key":config.aws_appsync_apiKey},body:JSON.stringify({query,variables:{date:day}})});
+  const result=await response.json();
+  if(!response.ok || result.errors)throw Error("Cannot check existing game");
+  const page=result.data.mlbKrillionGamesByDate;
+  const matches=row=>row?.payloadChecksum===digest && row.payloadURL===payloadURL && row.payloadSchemaVersion===1 && row.adLocked===false;
+  if(page.nextToken || page.items.length>1 || (page.items.length && !matches(page.items[0])))throw Error("Conflicting existing game on "+day);
+  for(const [Key,body] of [["data/mlb-krillion/"+rosterKey,roster],[publicKey,boardBytes]]){
     try{await client.send(new PutObjectCommand({Bucket,Key,Body:body,IfNoneMatch:"*",ContentType:"application/json"}));}
     catch(error){if(error.$metadata?.httpStatusCode!==412)throw error;}
     const object=await client.send(new GetObjectCommand({Bucket,Key}));
     if(hash(await object.Body.transformToByteArray())!==hash(body))throw Error("Conflicting published object: "+Key);
+    const publicResponse=await fetch("https://"+Bucket+".s3."+region+".amazonaws.com/"+Key);
+    if(!publicResponse.ok || hash(Buffer.from(await publicResponse.arrayBuffer()))!==hash(body))throw Error("Public bytes unavailable: "+Key);
   }
+  if(!page.items.length){
+    const now=new Date().toISOString();
+    const item={id:day,date:day,payloadChecksum:digest,payloadURL,payloadSchemaVersion:1,adLocked:false,
+      __typename:"MLBKrillionGame",createdAt:now,updatedAt:now};
+    try{await db.send(new PutCommand({TableName,Item:item,ConditionExpression:"attribute_not_exists(id)"}));}
+    catch(error){
+      if(error.name!=="ConditionalCheckFailedException")throw error;
+      const existing=(await db.send(new GetCommand({TableName,Key:{id:day},ConsistentRead:true}))).Item;
+      if(existing?.date!==day || !matches(existing))throw Error("Conflicting game ID");
+    }
+  }
+  console.log("Verified publication for "+day);
 }

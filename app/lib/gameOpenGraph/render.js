@@ -2,6 +2,7 @@
 import React from 'react';
 import { ImageResponse } from 'next/og.js';
 import assets from './assets.json';
+import higherLowerPreview from './higherLowerPreview.json';
 const h=React.createElement;
 const B=(style,...children)=>h('div',{style:{display:'flex',...style}},...children);
 const T=(v,style={})=>B(style,v);
@@ -54,9 +55,10 @@ function stack(site){
  }));
 }
 function higher(site){
- const b=brands[site],isNBA=site==='blacktop',picks=isNBA?[['Stephen Curry','GSW','24.5',true],['LeBron James','LAL','24.4',false]]:[['Shohei Ohtani','LAD','55',true],['Aaron Judge','NYY','53',false]];
+ const b=brands[site],isNBA=site==='blacktop';
+ const picks=isNBA?[['Stephen Curry','GSW','24.5',true],['LeBron James','LAL','24.4',false]]:higherLowerPreview.picks;
  const card=([name,team,stat,correct])=>col({width:720,height:179,flexShrink:0,alignItems:'center',justifyContent:'center',gap:5,borderRadius:9,border:`1px solid ${correct?'#318866':b.border}`,backgroundColor:correct?'#2b6751':b.surface},logo(site,team,49),T(name,{fontSize:25,fontWeight:700,whiteSpace:'nowrap'}),T(team,{fontSize:14,color:correct?'#d4f6e8':b.muted}),T(stat,{padding:'3px 27px',backgroundColor:b.bg,border:`1px solid ${b.border}`,borderRadius:6,fontSize:25,fontWeight:700,color:correct?'#75d6b0':b.ink}));
- return panel(col({alignItems:'center',marginBottom:10},T('Who had more?',{fontSize:17,fontWeight:700,color:'#f8c844'}),T(isNBA?'2024–25 PPG':'2025 Home Runs',{fontSize:29,fontWeight:700,marginTop:2})),
+ return panel(col({alignItems:'center',marginBottom:10},T('Who had more?',{fontSize:17,fontWeight:700,color:'#f8c844'}),T(isNBA?'2024–25 PPG':higherLowerPreview.season+' Home Runs',{fontSize:29,fontWeight:700,marginTop:2})),
  row({gap:10,marginBottom:10},...['SCORE','BEST'].map((s,i)=>row({width:355,height:43,padding:'6px 14px',border:`1px solid ${b.border}`,backgroundColor:b.surface,borderRadius:6,justifyContent:'space-between'},label(s,b),T(i?'12':'8',{fontSize:25,fontWeight:700,color:i?b.ink:'#ff844b'})))),
  card(picks[0]),row({height:34,gap:12},B({height:1,backgroundColor:b.border,flex:1}),T('OR',{fontSize:18,fontWeight:700}),B({height:1,backgroundColor:b.border,flex:1})),card(picks[1]));
 }

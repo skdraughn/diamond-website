@@ -82,6 +82,7 @@ export default function GameModule({
               sx={{
                 width: { xs: 46, md: 50 },
                 height: { xs: 46, md: 50 },
+                flexShrink: 0,
                 borderRadius: 1.6,
                 display: "grid",
                 placeItems: "center",
@@ -109,7 +110,6 @@ export default function GameModule({
                   mt: 0.32,
                   fontSize: { xs: "0.91rem", md: "0.94rem" },
                   lineHeight: 1.35,
-                minHeight: "2.7em",
                 }}
                 >
                 {description}

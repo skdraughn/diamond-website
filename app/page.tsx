@@ -82,7 +82,7 @@ export default function Home() {
 
   const games = useMemo(
     () => [
-      ...(mlbKrillionEnabled?[{title:"MLB Krillion",description:"Seven clues. Aim for orbit.",backgroundColor:colors.ice,iconKey:"krillion",href:"/mlb-krillion",...krillion}]:[]),
+      ...(mlbKrillionEnabled?[{title:"MLB Krillion",description:"Pick the deepest cuts",backgroundColor:colors.ice,iconKey:"krillion",href:"/mlb-krillion",...krillion}]:[]),
       {
         title: "Strikeout",
         description: "Match players to stat clues",

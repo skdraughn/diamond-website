@@ -19,6 +19,8 @@ const PlayerSearch = ({
   isTeamGame,
   teams,
   inlineResults = false,
+  minQueryLength = 1,
+  onInputChange,
   inputBackgroundColor = colors.backgroundHighlight,
   accentColor = colors.primary,
 }) => {
@@ -40,7 +42,7 @@ const PlayerSearch = ({
 
   // Handle keyboard navigation and selection
   const handleKeyDown = (e) => {
-    if (!filteredPlayers.length) return;
+    if (inputValue.trim().length < minQueryLength || !filteredPlayers.length) return;
 
     if (e.key === "ArrowDown" || (e.key === "Tab" && !e.shiftKey)) {
       e.preventDefault(); // Prevent default tab behavior
@@ -75,7 +77,7 @@ const PlayerSearch = ({
         color="primary"
         placeholder="Type a player name..."
         value={inputValue}
-        onChange={(e) => setInputValue(e.target.value)}
+        onChange={(e) => {setInputValue(e.target.value);setHighlightedIndex(0);onInputChange?.(e.target.value);}}
         inputRef={inputRef} // Attach ref to keep focus
         onKeyDown={handleKeyDown} // Handle key events
         sx={{
@@ -96,7 +98,7 @@ const PlayerSearch = ({
       />
 
       {/* Dropdown List */}
-      {inputValue && filteredPlayers.length > 0 && (
+      {inputValue.trim().length >= minQueryLength && filteredPlayers.length > 0 && (
         <Paper
           sx={{
             position: inlineResults ? "static" : "absolute",

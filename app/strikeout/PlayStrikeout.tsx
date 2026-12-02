@@ -13,18 +13,15 @@ import {
   DialogTitle,
   Grid,
   IconButton,
-  List,
-  ListItemButton,
-  Paper,
   Skeleton,
   Stack,
-  TextField,
   Typography,
 } from "@mui/material";
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
 import { getPreferredStoreLink } from "../utils/appStore";
 import { trackAppStoreClick } from "@/utils/firebaseAnalytics";
 import useGameAnalytics from "../hooks/useGameAnalytics";
+import StrikeoutSearch from "../components/StrikeoutSearch";
 import useTriviaPlayers from "@/utils/useTriviaPlayers";
 import { STATIC_TEAMS } from "@/utils/teams";
 import { teamLogoMap } from "@/utils/teamLogoMap";
@@ -88,10 +85,6 @@ function getTodayDate() {
   const offsetMs = now.getTimezoneOffset() * 60000;
   const local = new Date(now.getTime() - offsetMs);
   return local.toISOString().slice(0, 10);
-}
-
-function normalize(value: string) {
-  return value.toLowerCase().replace(/[^a-z]/g, "").trim();
 }
 
 function findTeam(teamID?: string) {
@@ -178,92 +171,6 @@ function StrikeoutHeader({ title, subtitle, prompt, score, strikes, numStrikes }
           </Typography>
         </Box>
       </Box>
-    </Box>
-  );
-}
-
-function StrikeoutSearch({ players, guesses, disabled, onSelect }: any) {
-  const [inputValue, setInputValue] = useState("");
-  const [highlightedIndex, setHighlightedIndex] = useState(0);
-
-  const filteredPlayers = useMemo(() => {
-    const query = normalize(inputValue);
-    if (!query) return [];
-    return players
-      .filter((player: any) => {
-        const name = player.name || player.n || "";
-        return normalize(name).includes(query) && !guesses.includes(player.id);
-      })
-      .slice(0, 8);
-  }, [guesses, inputValue, players]);
-
-  const choose = (player: any) => {
-    onSelect(player);
-    setInputValue("");
-    setHighlightedIndex(0);
-  };
-
-  const handleKeyDown = (event: any) => {
-    if (!filteredPlayers.length) return;
-    if (event.key === "ArrowDown" || (event.key === "Tab" && !event.shiftKey)) {
-      event.preventDefault();
-      setHighlightedIndex((prev) => (prev + 1) % filteredPlayers.length);
-    } else if (event.key === "ArrowUp" || (event.key === "Tab" && event.shiftKey)) {
-      event.preventDefault();
-      setHighlightedIndex((prev) => (prev === 0 ? filteredPlayers.length - 1 : prev - 1));
-    } else if (event.key === "Enter") {
-      event.preventDefault();
-      choose(filteredPlayers[highlightedIndex]);
-    }
-  };
-
-  return (
-    <Box sx={{ display: "flex", flexDirection: "column", gap: 1, mb: 3, width: "100%", position: "relative" }}>
-      <TextField
-        fullWidth
-        variant="outlined"
-        color="primary"
-        placeholder="Type a player name..."
-        value={inputValue}
-        onChange={(event) => setInputValue(event.target.value)}
-        onKeyDown={handleKeyDown}
-        aria-label="Guess player input"
-        disabled={disabled}
-        sx={{
-          "& .MuiInputBase-input": {
-            color: colors.text,
-            bgcolor: colors.backgroundHighlight,
-            borderRadius: 1,
-          },
-        }}
-      />
-      {inputValue && filteredPlayers.length > 0 ? (
-        <Paper sx={{ position: "absolute", top: "100%", width: "100%", zIndex: 10, p: 0 }}>
-          <List dense sx={{ bgcolor: colors.background }}>
-            {filteredPlayers.map((player: any, index: number) => (
-              <ListItemButton
-                key={player.id}
-                onClick={() => choose(player)}
-                selected={index === highlightedIndex}
-                sx={{
-                  bgcolor: index === highlightedIndex ? colors.backgroundHighlight : "transparent",
-                  "&:hover": { bgcolor: colors.backgroundHighlight },
-                }}
-              >
-                <Box sx={{ minWidth: 0 }}>
-                  <Typography variant="body1" sx={{ fontWeight: 700 }}>
-                    {player.name || player.n}
-                  </Typography>
-                  <Typography variant="body2" sx={{ color: colors.secondaryText }}>
-                    {[player.s || player.start, player.e || player.end].filter(Boolean).join(" - ")}
-                    {player.p ? ` | ${player.p}` : ""}
-                  </Typography>
-                </Box>
-              </ListItemButton>
-            ))}
-          </List>
-        </Paper>
-      ) : null}
     </Box>
   );
 }

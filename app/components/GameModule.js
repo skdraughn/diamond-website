@@ -13,12 +13,13 @@ const iconMap = {
   reverse: ShuffleRoundedIcon,
   higherlower: SwapVertRoundedIcon,
   statstack: StackedBarChartRoundedIcon,
+  krillion: SportsBaseballRoundedIcon,
   oneSixtyTwoZero: SportsBaseballRoundedIcon,
 };
 
 function getStats(title, { streak, won, winPercent, maxScore, played, averageScore, bestScore, averageWins, perfectSeasons }) {
   if (title === "Higher Lower") return [{ label: "Best", value: maxScore || 0 }];
-  if (title === "Stat Stack") return [
+  if (title === "Stat Stack" || title === "MLB Krillion") return [
     { label: "Played", value: played || 0 },
     { label: "Average", value: averageScore || "0.0" },
     { label: "Best", value: bestScore || "0.0" },

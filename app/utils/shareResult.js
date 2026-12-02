@@ -10,9 +10,9 @@ function storeLinks(userAgent = "") {
   return `Download Diamond Trivia: ${iosAppUrl}`;
 }
 
-export async function shareResult({ game, title, text }) {
+export async function shareResult({ game, title, text, gameUrl }) {
   const platform = /android/i.test(navigator.userAgent) ? "android" : "ios_or_web";
-  const shareText = `${text.trim()}\n\n${storeLinks(navigator.userAgent)}`;
+  const shareText = `${text.trim()}\n\n${gameUrl ?? storeLinks(navigator.userAgent)}`;
   const params = { app: "diamond", game, platform };
 
   if (navigator.share) {

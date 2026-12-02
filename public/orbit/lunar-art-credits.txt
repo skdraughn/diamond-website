@@ -1,0 +1,6 @@
+Lunar flyby artwork adapted from “Moon” by Poly by Google.
+https://poly.pizza/m/9OPocAqXM0u
+CC BY 3.0: https://creativecommons.org/licenses/by/3.0/
+Changes: orthographic mesh bake, custom cel lighting, lunar albedo, and ink palette.
+Albedo: NASA Scientific Visualization Studio, CGI Moon Kit, LROC / NASA / GSFC / Arizona State University.
+https://svs.gsfc.nasa.gov/4720/

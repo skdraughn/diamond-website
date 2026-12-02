@@ -1,0 +1,54 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Dedicated Amplify SSR identity for Diamond MLB Krillion.
+Parameters:
+  AmplifyAppId:
+    Type: String
+Resources:
+  SigningKey:
+    Type: AWS::SecretsManager::Secret
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Name: diamond/mlb-krillion/guest-signing
+      GenerateSecretString: {PasswordLength: 64, ExcludePunctuation: true}
+  Scorer:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: DiamondMLBKrillionScorer
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: amplify.amazonaws.com}
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+              ArnLike:
+                aws:SourceArn: !Sub 'arn:${AWS::Partition}:amplify:${AWS::Region}:${AWS::AccountId}:apps/${AmplifyAppId}*'
+      Policies:
+        - PolicyName: OfficialFlight
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem]
+                Resource: !Sub 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/UserMLBKrillionGame-w4he56fwurcchnasluvbkmeire-prod'
+              - Effect: Allow
+                Action: dynamodb:Query
+                Resource: !Sub 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/UserMLBKrillionGame-w4he56fwurcchnasluvbkmeire-prod/index/byUserAndGame'
+              - Effect: Allow
+                Action: dynamodb:PutItem
+                Resource: !Sub 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/DailyGameLeaderboardEntry-w4he56fwurcchnasluvbkmeire-prod'
+              - Effect: Allow
+                Action: dynamodb:Query
+                Resource: !Sub 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/DailyGameLeaderboardEntry-w4he56fwurcchnasluvbkmeire-prod/index/byScopeAndRank'
+              - Effect: Allow
+                Action: [dynamodb:GetItem, dynamodb:UpdateItem]
+                Resource: !Sub 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/User-w4he56fwurcchnasluvbkmeire-prod'
+              - Effect: Allow
+                Action: secretsmanager:GetSecretValue
+                Resource: !Ref SigningKey
+Outputs:
+  ComputeRoleArn: {Value: !GetAtt Scorer.Arn}
+  SecretArn: {Value: !Ref SigningKey}

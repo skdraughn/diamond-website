@@ -1,5 +1,6 @@
 "use client";
 
+import { HIGHER_LOWER_DEFAULT_FILE } from "../app/utils/higherLowerDataset.js";
 import { useCallback, useEffect, useState } from "react";
 import {
   fetchAndActivate,
@@ -10,11 +11,13 @@ import { getFirebaseApp, hasFirebaseConfig } from "./firebaseClient";
 
 export const REMOTE_CONFIG_KEYS = {
   playersFileName: "playerfilename",
+  higherLowerFileName: "higherlowerfilename",
   numStrikes: "numstrikes",
   oneSixtyTwoZeroCatalogURL: "onesixtytwozerocatalogurl",
 };
 
 export const REMOTE_CONFIG_DEFAULTS = {
+  [REMOTE_CONFIG_KEYS.higherLowerFileName]: HIGHER_LOWER_DEFAULT_FILE,
   [REMOTE_CONFIG_KEYS.playersFileName]: "players_2026_04_09.json",
   [REMOTE_CONFIG_KEYS.numStrikes]: "3",
   [REMOTE_CONFIG_KEYS.oneSixtyTwoZeroCatalogURL]: "/data/one-sixty-two-zero.local.json",

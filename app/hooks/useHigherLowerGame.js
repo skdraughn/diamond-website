@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import useTriviaPlayers from "@/utils/useTriviaPlayers";
-import { higherLowerGameModes } from "../utils/higherLowerGameModes";
+import { useCallback, useEffect, useRef, useMemo, useState } from "react";
+import useHigherLowerDataset from "@/utils/useHigherLowerDataset";
+import { getHigherLowerGameModes } from "../utils/higherLowerGameModes";
 
 function pickIndexWithRecencyBias(arr, indices, score) {
   if (score >= 50) return indices[Math.floor(Math.random() * indices.length)];
@@ -50,13 +50,17 @@ function getPlayerKey(player) {
 }
 
 export default function useHigherLowerGame(markComplete, onBeforeModeChange) {
+  const liveDataset = useHigherLowerDataset();
+  const pinnedDataset = useRef(null);
+  if (!pinnedDataset.current && liveDataset.metadata) pinnedDataset.current = liveDataset;
   const {
-    higherLowerPlayers,
+    higherLowerPlayers, metadata,
     loading: playersLoading,
     error: playersError,
     selectedFileName,
     refresh: refreshPlayers,
-  } = useTriviaPlayers();
+  } = pinnedDataset.current || liveDataset;
+  const higherLowerGameModes = useMemo(() => getHigherLowerGameModes(metadata), [metadata]);
 
   const interval = 5;
   const [mode, setMode] = useState(null);
@@ -92,7 +96,7 @@ export default function useHigherLowerGame(markComplete, onBeforeModeChange) {
       [titles[i], titles[j]] = [titles[j], titles[i]];
     }
     modeQueue.current = titles;
-  }, []);
+  }, [higherLowerGameModes]);
 
   const pickInitialPair = useCallback(
     (nextMode, excludedPlayers = []) => {
@@ -157,7 +161,7 @@ export default function useHigherLowerGame(markComplete, onBeforeModeChange) {
 
     setMode(nextMode);
     pickInitialPair(nextMode);
-  }, [pickInitialPair, resetModeQueue]);
+  }, [pickInitialPair, resetModeQueue, higherLowerGameModes]);
 
   useEffect(() => {
     if (playersLoading || higherLowerPlayers?.length < 2 || mode) return;
@@ -188,6 +192,7 @@ export default function useHigherLowerGame(markComplete, onBeforeModeChange) {
   }, [
     getVal,
     higherLowerPlayers,
+    higherLowerGameModes,
     mode,
     pickNextMode,
     playersLoading,
@@ -314,7 +319,7 @@ export default function useHigherLowerGame(markComplete, onBeforeModeChange) {
     const nextMode = higherLowerGameModes.find((item) => item.title === nextTitle);
     setMode(nextMode);
     pickInitialPair(nextMode, currentPlayers);
-  }, [firstIdx, mode, pickInitialPair, resetModeQueue, secondIdx]);
+  }, [firstIdx, mode, pickInitialPair, resetModeQueue, secondIdx, higherLowerGameModes]);
 
   return {
     loading: playersLoading,

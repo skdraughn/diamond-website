@@ -19,8 +19,9 @@ function paintCel(c,image,index,size,width,height){
   if(!image.naturalWidth)return;
   const cell=image.naturalWidth/6;
   const plumeWidth=width*size*1.28;
+  // Bury the painted root behind the ball, including the transparent cel margin.
   c.drawImage(image,(index%6)*cell,Math.floor(index/6)*cell,cell,cell,
-    -plumeWidth/2,size*.28,plumeWidth,height*size);
+    -plumeWidth/2,-size*.14,plumeWidth,height*size);
 }
 export function drawFuel(c,size,time,heat,rank,age){
   if(rank<0 || heat<=0)return;

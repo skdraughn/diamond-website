@@ -27,7 +27,7 @@ export function drawTrail(c,size,time,heat,style,tint,lengthScale=1) {
   if (heat<=0 || lengthScale<=0) return;
   const {colors,length,width,curl,teeth,id}=style;
   c.save();
-  c.translate(0,size*.38);
+  c.translate(0,-size*.14);
   c.scale(size*Math.sqrt(heat),size*heat*lengthScale);
   c.globalAlpha*=Math.min(1,heat*2);
   if(style.paint){style.paint(c,time,tint);c.restore();return;}

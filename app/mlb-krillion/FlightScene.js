@@ -65,7 +65,7 @@ export default function FlightScene({ version=6, pickingOpening=false, originKm=
     const boundaryTimes=new Map();
     let lastTier=null,boostAt=0;
     let boundaryRound=-1, tierPlan=null, lastBoost=null, boostMs=-Infinity;
-    const releaseFrame = .36;
+    const releaseFrame = .69;
     let id,
       last = 0,
       h = 0,
@@ -183,12 +183,14 @@ export default function FlightScene({ version=6, pickingOpening=false, originKm=
     let paintedIdle=false;
     function draw(ms) {
       if (paintedIdle && !layoutDirty && !state.current.started && !state.current.landing) {
+        last=ms;
         if(active)id=requestAnimationFrame(draw);
         return;
       }
       paintedIdle=false;
       const t = reduce.matches ? 0 : ms / 1000,
-        dt = Math.max(0, Math.min(.04,(ms-last)/1000));
+        elapsed = Math.max(0,(ms-last)/1000),
+        dt = Math.min(.04,elapsed);
       const controls=tuningRef.current;
       last = ms;
       for(const rect of captionRects)ink.clearRect(rect.left,rect.top,rect.width,rect.height);
@@ -306,7 +308,7 @@ export default function FlightScene({ version=6, pickingOpening=false, originKm=
       // Interpolate the throw in world space. Directly easing kilometers
       // would cover the entire field in the first frame of a big gain.
       if (!missed && flying && ascentDuration && flight>=releaseFrame && !beforeRelease){
-        ascentTime=Math.min(ascentDuration,ascentTime+dt*controls.speed);
+        ascentTime=Math.min(ascentDuration,ascentTime+elapsed*controls.speed);
       }
       const startTrack=trackAt(ascentStart), endTrack=trackAt(target);
       const moonTrack=1+project(sceneryOffset(lunarKm));
@@ -591,9 +593,9 @@ export default function FlightScene({ version=6, pickingOpening=false, originKm=
           heat=ignite && drive>0 ? Math.min(drive,heat+dt*6) : 0;
           if(!reduce.matches && !missed && ascentDuration && Math.min(ascentTime,boostAge)<.22){
             c.save();c.globalAlpha=.76*launchPower*(1-Math.min(ascentTime,boostAge)/.22);c.fillStyle="#e5f8ff";
-            for(const offset of [-.85,-.53,.55,.90]){
+            for(const offset of [-.72,-.45,.47,.76]){
               const side=size*offset;c.beginPath();c.moveTo(side,size*.12);
-              c.lineTo(side+2,size*1.8);c.lineTo(side,size*3.1);c.fill();
+              c.lineTo(side+1.7,size*1.8);c.lineTo(side,size*3.1);c.fill();
             }c.restore();
           }
           flameLength=jetLength(activeTier,boostAge,previousFlame);

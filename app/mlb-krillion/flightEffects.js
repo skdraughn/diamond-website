@@ -9,13 +9,16 @@ export function drawSpeed(c,x,y,mph,mobile,callout) {
   c.shadowBlur = 4;
   c.fillStyle = "#fff";
   const value = mph>=1e6 ? compactNumber.format(mph) : speedFormat.format(mph);
-  c.fillText(value+" MPH",Math.round(x),Math.round(y));
+  const label=value+" MPH";
+  const widthScale=.86;
+  c.fillText(label,Math.round(x),Math.round(y),c.measureText(label).width*widthScale);
   if(callout) {
     c.font="italic 750 "+(mobile?11:14)+"px system-ui";
-    const width=c.measureText(callout).width+12;
+    const textWidth=c.measureText(callout).width*widthScale;
+    const width=textWidth+10;
     const left=Math.max(4,Math.min(x,c.canvas.clientWidth-width-4));
     c.fillStyle="#102b42"; c.fillRect(left,y+6,width,22);
-    c.fillStyle="#b4efff"; c.fillText(callout,left+6,y+21);
+    c.fillStyle="#b4efff"; c.fillText(callout,left+5,y+21,textWidth);
   }
   c.restore();
 }

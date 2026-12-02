@@ -1,12 +1,11 @@
 // Rows are separate drawings. Times below are exposures in seconds.
 const rows={bow:0,rings:1,slip:2,pressure:3,fracture:4,ring:5};
 const tintedRows=new Map();
-let sheet,bowStream;
+let sheet;
 export function preloadFlightCels(){
   if(!sheet && typeof Image!=="undefined"){
     sheet=new Image();
     sheet.src="/orbit/flight-effect-cels.webp";
-    bowStream=new Image();bowStream.src="/orbit/bow-stream.webp";
   }
   return sheet;
 }
@@ -43,41 +42,24 @@ export function drawPressureCels(ctx,size,mach,air,time,tint,style=mach<.75?"bow
   ctx.save();
   ctx.globalAlpha*=Math.min(.96,mach)*Math.sqrt(air);
   if(style.startsWith("bow")){
-    preloadFlightCels();
-    if(bowStream?.naturalWidth){
-      // Painted air travels along the football contour. Only the texture moves;
-      // the split at the nose and the silhouette stay registered every frame.
-      const index=Math.floor(time*48)%32,cell=bowStream.naturalWidth/8;
-      const heavy=style==="bowBold",light=style==="bowLight";
-      const strength=heavy?1.7:light?.58:1;
-      const flowSpeed=heavy?1.78:light?.85:1.17;
-      const height=size*1.24,width=height;
-      ctx.save();
-      // One continuous leading edge, drawn partly onto the leather. The sprite
-      // is 72 × 120 with its origin at the centre of the ball.
-      ctx.scale(size/120,size/120);
-      ctx.beginPath();
-      ctx.moveTo(-23,36);
-      ctx.bezierCurveTo(-45,-1,-30,-39,-6,-55);
-      ctx.quadraticCurveTo(0,-60,6,-55);
-      ctx.bezierCurveTo(30,-39,45,-1,23,36);
-      const film=ctx.createLinearGradient(0,-60,0,36);
-      film.addColorStop(0,"rgba(237,252,255,.84)");
-      film.addColorStop(.67,"rgba(213,240,251,.55)");
-      film.addColorStop(1,"rgba(213,240,251,0)");
-      ctx.globalAlpha*=Math.min(1,.49*strength);
-      ctx.strokeStyle=film;ctx.lineWidth=heavy?9:light?3.8:5.7;ctx.lineCap="round";ctx.stroke();
-      // A soft highlight travels down both sides of the fixed, joined bow.
-      const current=ctx.createLinearGradient(0,-60,0,36);
-      for(let j=0;j<=24;j++){
-        const depth=j/24;
-        const wave=(.5+.5*Math.cos(2*Math.PI*(depth*(heavy?1.65:1.18)-time*flowSpeed)))**3;
-        current.addColorStop(depth,"rgba(236,251,255,"+(.96*wave*(1-depth)**.39)+")");
-      }
-      ctx.strokeStyle=current;ctx.lineWidth=heavy?6.3:light?2.8:4.25;ctx.stroke();ctx.restore();
-      ctx.globalAlpha*=Math.min(.75,.21*strength);
-      ctx.drawImage(bowStream,(index%8)*cell,(index>>3)*cell,cell,cell,
-        -width/2,-size*.59,width,height);
+    // The baseball atlas has a 77 px painted radius on a 160 px working cell.
+    // Keep the bow on its spherical rim as the seams rotate beneath it.
+    const radius=size*77/160;
+    const heavy=style==="bowBold", light=style==="bowLight";
+    const thickness=size*(heavy?.065:light?.027:.043);
+    const lower=radius*.58;
+    const film=ctx.createLinearGradient(0,-radius,0,lower);
+    film.addColorStop(0,"rgba(244,253,255,.9)");
+    film.addColorStop(.58,"rgba(205,236,255,.65)");
+    film.addColorStop(1,"rgba(205,236,255,0)");
+    ctx.lineCap="round";ctx.strokeStyle=film;ctx.lineWidth=thickness;
+    ctx.beginPath();ctx.arc(0,0,radius+thickness*.24,Math.PI*.80,Math.PI*2.20);ctx.stroke();
+    const phase=((time*(heavy?2.4:1.7))%1+1)%1;
+    ctx.globalAlpha*=.6*(1-phase);
+    ctx.lineWidth=thickness*.65;
+    for(const direction of [-1,1]){
+      const angle=-Math.PI/2+direction*phase*1.85;
+      ctx.beginPath();ctx.arc(0,0,radius+thickness*.65,angle-.17,angle+.17);ctx.stroke();
     }
   }else{
     const exposures=pressureExposures[style];

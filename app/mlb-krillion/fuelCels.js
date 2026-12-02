@@ -18,8 +18,9 @@ export function preloadFuel(){
 function paintCel(c,image,index,size,width,height){
   if(!image.naturalWidth)return;
   const cell=image.naturalWidth/6;
+  const plumeWidth=width*size*1.28;
   c.drawImage(image,(index%6)*cell,Math.floor(index/6)*cell,cell,cell,
-    -width*size/2,size*.19,width*size,height*size);
+    -plumeWidth/2,size*.28,plumeWidth,height*size);
 }
 export function drawFuel(c,size,time,heat,rank,age){
   if(rank<0 || heat<=0)return;
@@ -89,7 +90,7 @@ export function drawRingVariant(c,x,y,size,age,style,tint,front=false){
   const sheet=colored?haloSheet(tint,cell):rings;
   const row=colored?0:style==="halo"?3:4;
   if(style==="halo"){
-    // Split the painted ellipse at its equator so the near lip passes over the leather.
+    // Split the painted ellipse at its equator so the near lip passes over the baseball.
     const equator=[78,78,79,75,77,78][col]/160;
     const from=front?equator:0,portion=front?1-equator:equator;
     const centerY=y+size*(.09+age*.10);

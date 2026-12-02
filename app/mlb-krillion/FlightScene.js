@@ -452,7 +452,7 @@ export default function FlightScene({ version=6, pickingOpening=false, originKm=
       if(flying && hits && !lifting && flight>=releaseFrame ) {
         if(boundaryRound!==resolved){boundaryRound=resolved;boundaryTimes.clear();}
         const visible=[];
-        const obstacles=[{left:x-size*.35-4,right:Math.min(w,x+size*.5+(mobile?108:136)),top:y-size/2-5,bottom:y+Math.max(size/2,36)+5}];
+        const obstacles=[{left:x-size*.5-4,right:Math.min(w,x+size*.5+(mobile?108:136)),top:y-size/2-5,bottom:y+Math.max(size/2,36)+5}];
         obstacles.push(...hudBoxes);
         const collectLine=(at,label,kind)=>{
           const y=releaseY+(camera-at)*h;

@@ -1,3 +1,4 @@
+import {tierMarkers} from "../../mlb-krillion/rarity";
 import {mlbKrillionEnabled} from "../../mlb-krillion/enabled";
 import {NextResponse} from "next/server";
 import {createHmac,timingSafeEqual,randomUUID} from "node:crypto";
@@ -81,7 +82,13 @@ async function handle(req){
   }
   const questions=prompts.map(({text,range})=>({text,range}));
   const attemptID=userID?day+"/"+userID:guest?.attemptID??randomUUID();
-  const res=reply({day,now,practice,started:!!run,attemptID:run && !practice?attemptID:null,version:run?.version,
+  const res=reply({day,now:Date.now(),practice,started:!!run,attemptID:run && !practice?attemptID:null,version:run?.version,
+    ...(process.env.NODE_ENV==="development" && !finished ? {
+      devAnswers:{round:i+1,rows:tierMarkers(100).reverse().map(([km,tier])=>{
+        const option=Object.entries(prompts[i].answers).find(([,evidence])=>evidence[3]===km);
+        return {km,tier,player:option?{id:option[0],name:prompts[i].extraPlayers[option[0]][0]}:null};
+      })}
+    }:{}),
     pickRejected:action.type==="pick" && !!run?.deadline && action.round===i,
     roundMs:run?run.roundMs??legacyRoundMs:boardRoundMs(day),deadline:run?.deadline??null,
     lastRemainingMs:run?.lastRemainingMs??null,results,questions,prompt:run?questions[run.deadline?i:i-1]:null,

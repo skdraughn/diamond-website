@@ -612,7 +612,7 @@
   background:linear-gradient(90deg,transparent 10%,rgb(8 18 31 / .48) 44%,rgb(8 18 31 / .43) 61%,transparent 85%),
     url("/orbit/flight-shade.png") center / 100% 100% no-repeat;
 }
-.roundClock {position:relative;display:grid;place-items:center;width:100%;height:100%;
+.roundClock {position:relative;display:grid;place-items:center;width:var(--clock-size,43px);height:var(--clock-size,43px);margin-top:6px;
   border-radius:50%;background:#18222e;color:#fff;--clock-ink:#bde7ff}
 .roundClock svg{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:#405060;stroke-width:2}
 .roundClock circle+circle{stroke:var(--clock-ink);stroke-linecap:round;transform:rotate(-90deg);transform-origin:center;transition:stroke-dashoffset .1s linear}
@@ -750,9 +750,9 @@ button.logRow{cursor:pointer;background:transparent}
 .world .roundPanel :is(h2,p,.tier,.gain,dt,dd){text-shadow:0 1px 3px #07111b75}
 .world .roundPanel .promptBody h2{margin:0;text-wrap:balance;font-size:clamp(20px,2.2vw,32px);line-height:1.16}
 .world[data-immersive="true"] .roundPanel .picker{
-  width:100%;max-width:420px;display:grid;grid-template-columns:var(--clock-size,43px) minmax(0,1fr);align-items:stretch;gap:8px;margin:0;text-align:left;
+  width:100%;max-width:420px;display:grid;grid-template-columns:var(--clock-size,43px) minmax(0,1fr);align-items:start;gap:8px;margin:0;text-align:left;
 }
-.roundPanel .picker>div:last-child{min-width:0;flex:1}
+.roundPanel .picker>div:last-child{min-width:0;margin-bottom:0}
 .roundPanel .reveal{display:grid;justify-items:stretch;gap:0;width:min(390px,100%);overflow:hidden;border-radius:12px;background:#152537;text-align:left}
 .answerHeader{display:flex;align-items:center;gap:10px;background:color-mix(in srgb,var(--tier-color) 45%,#142434);padding-inline:12px}
 @media(prefers-reduced-motion:no-preference){.answerHeader{transition:background-color 180ms ease-out}}
@@ -914,3 +914,19 @@ button.logRow{cursor:pointer;background:transparent}
 }
 
 :global(body):has(.world[data-immersive="true"]) :global(.MuiAppBar-root) { visibility: hidden; }
+
+.devAnswers {
+  position:absolute; z-index:5; top:12px; right:12px; width:min(235px,24%); padding:10px 12px;
+  border:1px solid #69818a; border-radius:10px; background:#0a1927ed; color:#f5faff;
+  font:13px/1.35 system-ui,sans-serif; text-align:left;
+}
+.devAnswers strong { display:block; margin-bottom:5px; }
+.devAnswers div { display:flex; align-items:baseline; justify-content:space-between; gap:6px; margin:3px 0; }
+.devAnswers span,.devAnswers small { color:#b9cbd5; }
+.devAnswers button { padding:2px 0; font:inherit; font-weight:650; color:#9de6c1; background:none; border:0; text-align:right; cursor:pointer; }
+.devAnswers button:disabled { opacity:1; cursor:default; }
+.devAnswers button:enabled:hover,.devAnswers button:focus-visible { text-decoration:underline; }
+@media(max-width:760px) {
+  .devAnswers { top:auto; bottom:8px; right:8px; width:min(225px,66%); font-size:12px; }
+  .world[data-phase="launch"]:has(.devAnswers) { padding-bottom:150px; }
+}

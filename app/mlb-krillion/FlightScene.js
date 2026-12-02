@@ -8,7 +8,7 @@ import {warmNorthernLights} from "./upperSky";
 import {preloadFuel,warmHaloSheets,drawFuel,drawRingVariant} from "./fuelCels";
 import {preloadFlightCels,burstDuration} from "./flightCels";
 import { drawSpeed, drawCompression, drawLaunchBurst } from "./flightEffects";
-import {paintGroundPlate} from "./groundPlate";
+import {groundLayout, paintGroundPlate} from "./groundPlate";
 import { createAtmosphereTrack, sceneryOffset,fieldProjection,tapeInk } from "./ascentBackdrop";
 import { followBall, flightBoostTier, flightMach, flightMph, throwMotion, lunarMotion, lunarKm, planTierFlight, sampleTierFlight,flightSeconds,destinationLineVisible } from "./verticalFlight";
 
@@ -120,10 +120,13 @@ export default function FlightScene({ version=6, pickingOpening=false, originKm=
     const groundPlate = document.createElement("canvas");
     groundPlate.width=0;groundPlate.height=0;
     const fieldLuma=null;
-    function prepareGround() {
+    let groundImmersive;
+    function prepareGround(immersive) {
       if (!stadium.naturalWidth || !w || !h) return;
-      if(groundPlate.width!==canvas.width || groundPlate.height!==canvas.height)
-        paintGroundPlate(groundPlate, stadium, canvas.width, canvas.height);
+      if(groundPlate.width!==canvas.width || groundPlate.height!==canvas.height || groundImmersive!==immersive) {
+        paintGroundPlate(groundPlate, stadium, canvas.width, canvas.height, immersive);
+        groundImmersive=immersive;
+      }
     }
 
 
@@ -160,25 +163,41 @@ export default function FlightScene({ version=6, pickingOpening=false, originKm=
     });
     if(world)layoutObserver.observe(world,{subtree:true,childList:true,attributes:true,attributeFilter:["class","style","data-immersive","data-phase","data-after-throw","data-stacked-flight"]});
     window.addEventListener("scroll",dirtyLayout);
+    let sceneScale=1, slowFrames=0;
     function resize() {
       dirtyLayout();
       rulerCamera=undefined;
       // The drawing buffer follows layout size, independent of entrance effects.
       w = canvas.clientWidth;
       h = canvas.clientHeight;
-      const d = Math.min(devicePixelRatio, 2);
-      if(canvas.width===Math.floor(w*d) && canvas.height===Math.floor(h*d))return;
-      canvas.width = w * d;
-      canvas.height = h * d;
-      c.setTransform(d, 0, 0, d, 0, 0);
-      overlay.width=canvas.width; overlay.height=canvas.height; ink.setTransform(d,0,0,d,0,0);
+      const d = Math.min(devicePixelRatio, 1.5, Math.sqrt(1600000 / Math.max(1,w*h)));
+      const sceneDpr=d*sceneScale;
+      if(canvas.width===Math.floor(w*sceneDpr) && canvas.height===Math.floor(h*sceneDpr)
+        && overlay.width===Math.floor(w*d) && overlay.height===Math.floor(h*d))return;
+      canvas.width=w*sceneDpr; canvas.height=h*sceneDpr;
+      c.setTransform(canvas.width/w,0,0,canvas.height/h,0,0);
+      overlay.width=w*d; overlay.height=h*d; ink.setTransform(overlay.width/w,0,0,overlay.height/h,0,0);
 
-      c.imageSmoothingQuality = "high";
+      c.imageSmoothingQuality = "low";
     }
     const observer = new ResizeObserver(resize);
     observer.observe(canvas);
     resize();
+    let paintedIdle=false;
     function draw(ms) {
+      if (paintedIdle && !layoutDirty && !state.current.started && !state.current.landing) {
+        if(active)id=requestAnimationFrame(draw);
+        return;
+      }
+      paintedIdle=false;
+      // Keep text and ruler sharp while reducing scenery fill cost on slower devices.
+      if(last && state.current.started && ms-last<250 && ms-last>32)slowFrames++;
+      else slowFrames=Math.max(0,slowFrames-1);
+      if(slowFrames>=5 && sceneScale>.65){
+        sceneScale=Math.max(.65,sceneScale-.18);
+        slowFrames=0;
+        resize();
+      }
       const t = reduce.matches ? 0 : ms / 1000,
         dt = Math.max(0, Math.min(.04,(ms-last)/1000));
       const controls=tuningRef.current;
@@ -195,7 +214,7 @@ export default function FlightScene({ version=6, pickingOpening=false, originKm=
         c.clearRect(0,0,w,h);
         rulerCamera=undefined;
         landingAge+=dt;
-        if((camera??0)<1)prepareGround();
+        if((camera??0)<1)prepareGround(world?.dataset.immersive==="true");
         const ended=drawLanding({c,w,h,age:landingAge,time:t,startCamera:camera??0,startBall:lastBallY,x:lastBallX,size:lastSize,spin:spinCycles,rate:spinRate,plate:groundPlate,shade,baseball,atmosphere:drawAtmosphere,reduced:reduce.matches});
         if(ended&&!caught){caught=true;state.current.onCatch?.();}
         if(active)id=requestAnimationFrame(draw);return;
@@ -251,8 +270,8 @@ export default function FlightScene({ version=6, pickingOpening=false, originKm=
         world.toggleAttribute("data-stacked-flight",stacked);
       // Sweet spot in the contact cell of the registered 4 × 2 batter atlas.
       const contactX=.14,contactY=.43;
-      const footX=world?.dataset.immersive==="true" ? w/2 + spriteH*(.5-contactX) : w*.7;
-      const groundFoot=h*(mobile ? .94 : .945);
+      const immersive=world?.dataset.immersive==="true";
+      const {footX, footY:groundFoot}=groundLayout(stadium,w,h,immersive);
       // The wrist opens at (131, 36) in the first empty-hand frame.
       const releaseY = groundFoot - spriteH * (1-contactY);
       const releaseX = footX + spriteH * (contactX-.5);
@@ -419,7 +438,7 @@ export default function FlightScene({ version=6, pickingOpening=false, originKm=
       const crossedLine=at=>releaseY+(camera-at)*h >= y-.01;
       const tier=missed ? "Miss" : (rungLines.findLast(row=>crossedLine(row.at))?.label ?? "Benchwarmer");
       const tierChanged=flying && (lastReading?.tier!==tier || lastReading.round!==resolved);
-      if (flying && (tierChanged || ms-lastReport >= 65)) {
+      if (flying && (tierChanged || ms-lastReport >= 125)) {
         const reading = {released:rising && flight>=.85,tier,camera,fieldLuma,ground:rulerGround, round:resolved, settled:missed ? missAge>=2.1 : !moving, progress:ascentDuration ? motion.distance : 1, pastMidpoint:missed ? missProgress >= .5 || ascentStart === target : !ascentDuration || ascentTime>=ascentDuration/2, mph:peakMph, ball: flying && flight>=releaseFrame ? y/h : ground, span, altitude: flying && (flight >= releaseFrame || lifting) ? (alt>0 ? routeDistance(alt) : physicalHeight) : 0};
         if (tierChanged || !lastReading || (reading.progress===1 && lastReading.progress!==1) || Object.keys(reading).some(k=>Math.abs(reading[k]-lastReading[k])>.000001)) {
           reportFrame(reading,tierChanged);
@@ -431,9 +450,9 @@ export default function FlightScene({ version=6, pickingOpening=false, originKm=
         reportFrame(lastReading);
       }
       const travel = camera;
-      drawAtmosphere(c,w,h,travel,t,releaseY/h);
+      if(travel!==0)drawAtmosphere(c,w,h,travel,t,releaseY/h);
       if (travel < 1 && stadium.naturalWidth) {
-        prepareGround();
+        prepareGround(immersive);
         c.drawImage(groundPlate, 0, h*travel, w, h);
       }else if(groundPlate.width){
         groundPlate.width=0;groundPlate.height=0;
@@ -548,7 +567,7 @@ export default function FlightScene({ version=6, pickingOpening=false, originKm=
       }
       const footY = groundFoot + camera * h;
       if (footY - spriteH < h && batter.naturalWidth) {
-        const frame = !flying || lifting ? (reduce.matches ? 0 : Math.floor(t*1.6)%2)
+        const frame = !flying || lifting ? 0
           : flight < releaseFrame ? Math.min(4, 1+Math.floor(flight/releaseFrame*4))
           : Math.min(7, 5+Math.floor((flight-releaseFrame)*10));
         c.drawImage(batter, (frame%4)*400, Math.floor(frame/4)*400, 400,400,
@@ -614,6 +633,7 @@ export default function FlightScene({ version=6, pickingOpening=false, originKm=
         motion:!flying?"In hand":lifting?"Picking up":flight<releaseFrame?"Winding up":missed?(landed?"Grounded":dropping?"Falling / bouncing":"Miss wobble"):moving?"Ascending":"Coasting",
         heat:heat*controls.flame,mach,air,boom:boomAge<.48 && air>=.02 && !missed, km:routeDistance(alt)
       });
+      paintedIdle=!flying && !state.current.landing;
       if (active) id = requestAnimationFrame(draw);
     }
     let visible = true;

@@ -1,6 +1,5 @@
 "use client";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import {flushSync} from "react-dom";
 import {easternDateKey} from "../lib/dailyClock/core";
 import {cognitoUserPoolsTokenProvider} from "aws-amplify/auth/cognito";
 import { Button } from "@mui/material";
@@ -24,14 +23,22 @@ import { layerAt } from "./layers";
 import s from "./orbit.module.css";
 
 function RoundClock({deadline, offset, remaining, roundMs}) {
-  const [now,setNow]=useState(()=>Date.now()+offset.current);
+  const [,refresh]=useState(0);
+  const left=deadline ? Math.min(roundMs,Math.max(0,deadline-performance.now()-offset.current)) : remaining ?? roundMs;
+  const seconds=Math.ceil(left/1000);
   useEffect(()=>{
     if(!deadline)return;
-    const timer=setInterval(()=>setNow(Date.now()+offset.current),100);
-    return ()=>clearInterval(timer);
+    let timer;
+    function tick(){
+      clearTimeout(timer);
+      const ms=deadline-performance.now()-offset.current;
+      refresh(n=>n+1);
+      if(ms>0)timer=setTimeout(tick,(ms%1000 || 1000)+1);
+    }
+    tick();
+    document.addEventListener("visibilitychange",tick);
+    return ()=>{clearTimeout(timer);document.removeEventListener("visibilitychange",tick);};
   },[deadline,offset]);
-  const left=deadline ? Math.max(0,deadline-now) : remaining;
-  const seconds=left==null ? "–" : Math.ceil(left/1000);
   return <div className={s.roundClock} role="timer" aria-label={deadline ? seconds+" seconds remaining" : "Timer stopped"} data-urgent={!!deadline && left<5000}>
     <svg viewBox="0 0 40 40" aria-hidden="true">
       <circle cx="20" cy="20" r="18"/>
@@ -84,10 +91,8 @@ function FlightSession({dbUser,identityLoading}) {
   const launchBounds = useRef(null);
 
   const [telemetry, setTelemetry] = useState({ km: 0, mph: 0 });
-  const reportFrame = useCallback((view, crossed) => {
-    const update=()=>setTelemetry({released:view.released,tier:view.tier, camera:view.camera, round:view.round, settled:view.settled, progress:view.progress, pastMidpoint:view.pastMidpoint, km: view.altitude, mph: view.mph });
-    if(crossed)flushSync(update);
-    else update();
+  const reportFrame = useCallback((view) => {
+    setTelemetry({released:view.released,tier:view.tier, camera:view.camera, round:view.round, settled:view.settled, progress:view.progress, pastMidpoint:view.pastMidpoint, km: view.altitude, mph: view.mph });
 
   }, []);
   useLayoutEffect(() => {
@@ -155,6 +160,7 @@ function FlightSession({dbUser,identityLoading}) {
         if(!token)throw Error("Sign in again to resume your flight.");
         headers.Authorization=token.toString();
       }
+      let receivedAt;
       const [res, players] = await Promise.all([
         fetch(
           (action?.type==="retry" || practiceMode.current) ? "/api/mlb-krillion?mode=practice" : "/api/mlb-krillion",
@@ -165,7 +171,7 @@ function FlightSession({dbUser,identityLoading}) {
                 body: JSON.stringify({...action,day:documentDay.current}),
               }
             : { cache: "no-store",headers },
-        ),
+        ).then(response=>{receivedAt=performance.now();return response;}),
         action ? null : fetch(`/api/mlb-krillion?directory=3&day=${easternDateKey(Date.now())}`),
       ]);
       if(!mounted.current)return;
@@ -183,12 +189,12 @@ function FlightSession({dbUser,identityLoading}) {
         if(!fresh.ok)throw Error();
         const state=await fresh.json();
         documentDay.current=state.day;
-        offset.current=state.now-Date.now();
+        offset.current=state.now-performance.now();
         setFlight(state);return;
       }
       if (!res.ok) throw Error((await res.json()).error);
       const state = await res.json();
-      offset.current = state.now - Date.now();
+      offset.current = state.now - receivedAt;
       if (!action && state.results.length===7) setEnding("results");
       documentDay.current=state.day;
       if(state.pickRejected && !window.matchMedia("(prefers-reduced-motion: reduce)").matches){
@@ -234,22 +240,27 @@ function FlightSession({dbUser,identityLoading}) {
     preview = openingRound===round ? flight?.questions?.[round] : null,
     prompt = preview ?? flight?.prompt,
     playing = !!(flight?.deadline || preview);
+  useEffect(()=>{
+    if(immersive && flight?.deadline && !busy)pickerRef.current?.querySelector("input")?.focus({preventScroll:true});
+  },[immersive,flight?.deadline,busy]);
   const km = results.reduce((a, r) => a + r.km, 0),
     altitude = flightAltitude(results),
     layer = layerAt(km),
     latest = results.at(-1);
   const streak = results.reduce((count, pick) => pick.valid ? count + 1 : 0, 0);
   useEffect(() => {
-    if (!flight?.deadline) return;
-
-    const tick = () => {
-      const now = Date.now() + offset.current;
-      if (now >= flight.deadline && !lock.current && !error)
-        request({ type: "expire", round });
+    if (!flight?.deadline || busy || error) return;
+    let timer;
+    const tick=()=>{
+      clearTimeout(timer);
+      const left=flight.deadline-performance.now()-offset.current;
+      if(left>0)timer=setTimeout(tick,Math.ceil(left));
+      else if(!lock.current)request({type:"expire",round});
     };
-    const t = setInterval(tick, 100);
-    return () => clearInterval(t);
-  }, [flight?.deadline, request, round, error]);
+    tick();
+    document.addEventListener("visibilitychange",tick);
+    return ()=>{clearTimeout(timer);document.removeEventListener("visibilitychange",tick);};
+  }, [flight, busy, request, round, error]);
   const share = async () => {
     const text =
       (flight.practice ? "MLB Krillion practice · " : "MLB Krillion · ") +
@@ -299,6 +310,17 @@ function FlightSession({dbUser,identityLoading}) {
         >
           {ending!=="results" && <div className={s.scenery} aria-hidden="true"><FlightScene pickingOpening={!begin && playing && round===0} key={resume.revision} version={flight?.version} launchKm={latest?.launchKm} originKm={altitude.start} multiplier={latest?.multiplier} landing={Boolean(ending)} onCatch={caught} rarity={latest?.rarity ?? 0} gain={begin ? 0 : latest?.leg ?? 0} reportFrame={reportFrame} km={begin ? 0 : routePosition(altitude.end)} started={!begin && round > 0} streak={begin ? 0 : streak} round={begin ? 0 : round} /></div>}
           {!begin && !playing && round > resume.round && latest && !latest.valid && <div key={round} className={s.impact} aria-hidden="true" />}
+          {process.env.NODE_ENV==="development" && flight?.devAnswers && !ending && (
+            <aside className={s.devAnswers} aria-label="Development answers">
+              <strong>Dev answers · Round {flight.devAnswers.round}</strong>
+              {flight.devAnswers.rows.map(({km,tier,player})=>(
+                <div key={km}><span>{tier}</span>{player
+                  ? <button type="button" disabled={busy || !immersive || !flight.deadline}
+                      onClick={()=>request({type:"pick",round,id:player.id})}>{player.name}</button>
+                  : <small>No qualifier</small>}</div>
+              ))}
+            </aside>
+          )}
           {ending!=="results" && <header className={s.hud}>
             {immersive && <button type="button" data-game-key="Escape" className={s.exit} onClick={leave}>Exit <GameKey label="Esc" /></button>}
             {!begin && !ending && <FlightScoreboard {...telemetry} mph={telemetry.round===round ? telemetry.mph : 0} {...{unit,results,playing}} />}
@@ -346,7 +368,8 @@ function FlightSession({dbUser,identityLoading}) {
                     handleSelectPlayer={(p) =>
                       request({ type: "pick", round, id: p.id })
                     }
-                    minQueryLength={3}
+                    inlineResults
+                    inputBackgroundColor={colors.background}
                     disabled={busy}
                     onInputChange={flight.pickRejected ? ()=>setFlight(current=>({...current,pickRejected:false})) : undefined}
                     accentColor={flight.pickRejected ? "#ff808a" : colors.primary}

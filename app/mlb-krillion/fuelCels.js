@@ -1,9 +1,9 @@
 let fuel, rings;
 const haloSheets=new Map();
 export const flameGrades=[
-  {file:"ink-flare-short",height:.95,width:.76,frames:24},
-  {file:"ink-flare-loop",height:1.57,width:.78,frames:24},
-  {file:"ink-flare-long-48",height:2.5,width:1.02,frames:48}
+  {file:"ink-flare-short",height:1.9,width:1.15,frames:24},
+  {file:"ink-flare-loop",height:3.15,width:1.35,frames:24},
+  {file:"ink-flare-long-48",height:5,width:1.7,frames:48}
 ];
 function loadSheet(name){
   const image=new Image();image.src="/orbit/"+name+".webp";return image;

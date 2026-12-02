@@ -374,7 +374,10 @@ export function createAtmosphereTrack(project=x=>x,unproject=x=>x,projectionKey=
         const y=h-(1-skyTravel)*(height-h*.12);
         ctx.save();
         ctx.globalAlpha=.34;
-        ctx.drawImage(painting,(w-width)/2,y,width,height);
+        const top=Math.max(0,y), bottom=Math.min(h,y+height);
+        const ratio=painting.naturalWidth/width;
+        if(bottom>top)ctx.drawImage(painting,(width-w)*.5*ratio,(top-y)*ratio,
+          w*ratio,(bottom-top)*ratio,0,top,w,bottom-top);
         ctx.restore();
       }
     }

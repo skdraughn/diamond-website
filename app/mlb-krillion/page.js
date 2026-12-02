@@ -38,7 +38,7 @@ const sections = [
   {
     title: "How does MLB Krillion scoring work?",
     content: <>
-      <Typography>MLB regular-season stats supply the numbers behind each answer. MLB Krillion ranks qualifying players by recognizability using career length, honors, and their season total for the stat in the prompt. A familiar name earns fewer kilometers. Players tied for the same recognition score earn the same tier. Some prompts top out below Hall of Famer.</Typography>
+      <Typography>MLB regular-season stats supply the numbers behind each answer. MLB Krillion ranks qualifying players by recognizability using performance, career achievements, and honors. Leaders in certain prompt stats also get a recognition boost. The qualifying season determines who counts, while current baseball prominence helps determine rarity. A familiar name earns fewer kilometers. Players tied for the same recognition score earn the same tier. Some prompts top out below Hall of Famer.</Typography>
       <table className={styles.tierTable + " " + styles.scoringGuide} aria-label="MLB Krillion scoring by tier">
         <thead><tr><th scope="col">Tier</th><th scope="col">Distance</th></tr></thead>
         <tbody>{[flightTier(0), ...tierMarkers(100)].map(([distance, tier]) =>

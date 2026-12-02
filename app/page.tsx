@@ -82,7 +82,7 @@ export default function Home() {
 
   const games = useMemo(
     () => [
-      ...(mlbKrillionEnabled?[{title:"MLB Krillion",description:"Launch a baseball with seven deep-cut picks",backgroundColor:colors.ice,iconKey:"krillion",href:"/mlb-krillion",...krillion}]:[]),
+      ...(mlbKrillionEnabled?[{title:"MLB Krillion",description:"Seven clues. Aim for orbit.",backgroundColor:colors.ice,iconKey:"krillion",href:"/mlb-krillion",...krillion}]:[]),
       {
         title: "Strikeout",
         description: "Match players to stat clues",
@@ -222,7 +222,7 @@ export default function Home() {
             Choose Your Baseball Trivia Game
           </Typography>
           <Typography variant="body1" sx={{ color: colors.secondaryText, mt: 0.65, mb: 2.6 }}>
-            Pick a game and test your MLB knowledge.
+            Play Strikeout, Reverse Immaculate, Higher Lower, Stat Stack, and 162-0{mlbKrillionEnabled?" alongside MLB Krillion":""} in your browser.
           </Typography>
 
           <Grid

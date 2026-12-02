@@ -1,29 +1,19 @@
 import {tierMarkers} from "../../mlb-krillion/rarity";
 import {mlbKrillionEnabled} from "../../mlb-krillion/enabled";
 import {NextResponse} from "next/server";
-import {createHmac,timingSafeEqual,randomUUID} from "node:crypto";
+import {randomUUID} from "node:crypto";
 import {officialAttempt} from "../../mlb-krillion/dailyAttempt.server";
 import {boardRoundMs,legacyRoundMs} from "../../mlb-krillion/roundTimer";
 import {chartCourse,projectedScores,roundAnswers,dayKey,score} from "../../mlb-krillion/flight";
 import {loadBoard} from "../../mlb-krillion/board.server";
-import {accountStore,diamondProfile,finisherScores} from "../../mlb-krillion/account.server";
+import {accountStore,diamondProfile,finisherScores,postGuest,updateGuestName} from "../../mlb-krillion/account.server";
+import {guestUserID} from "../../mlb-krillion/accountStore.mjs";
+import {guestCookie,readGuest,sealGuest} from "../../mlb-krillion/guest.server";
 
 import {signingKey} from "../../mlb-krillion/publication.server";
 
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
-const cookieName="diamond-mlb-krillion";
-function signature(payload,key){
-  return createHmac("sha256",key).update(payload).digest("base64url");
-}
-function readGuest(value,day,key,practice=false){
-  if(!value)return null;
-  const [payload,mac]=value.split(".");
-  const expected=signature(payload,key);
-  if(!mac || Buffer.byteLength(mac)!==expected.length || !timingSafeEqual(Buffer.from(mac),Buffer.from(expected)))return null;
-  const saved=JSON.parse(Buffer.from(payload,"base64url"));
-  return saved.day===day && Boolean(saved.practice)===practice ? saved : null;
-}
 
 async function handle(req){
   const url=new URL(req.url);
@@ -39,13 +29,13 @@ async function handle(req){
   const now=Date.now(),day=dayKey(now);
   const practice=url.searchParams.get("mode")==="practice";
   const key=await signingKey();
-  const guest=readGuest(req.cookies.get(cookieName)?.value,day,key);
-  const practiceCookie=cookieName+"-practice";
+  const guest=readGuest(req.cookies.get(guestCookie)?.value,day,key);
+  const practiceCookie=guestCookie+"-practice";
   const previousPractice=practice && readGuest(req.cookies.get(practiceCookie)?.value,day,key,true);
   let action={};
   if(req.method==="POST"){
     try{action=await req.json();}catch{return reply({error:"Invalid game action."},400);}
-    if(!action || !["start","next","pick","expire","retry","reset"].includes(action.type))
+    if(!action || !["start","next","pick","expire","retry","reset","guest-name"].includes(action.type))
       return reply({error:"Unknown game action."},400);
     if(action.day && action.day!==day)return reply({error:"The daily board changed."},409);
   }
@@ -53,6 +43,19 @@ async function handle(req){
   const token=req.headers.get("authorization");
   if(token){
     try{userID=await diamondProfile(token);}catch{return reply({error:"Sign in to your Diamond account again."},401);}
+  }
+  if(action.type==="guest-name"){
+    if(userID || practice || !guest?.attemptID || guest.run?.picks.length!==7)
+      return reply({error:"Finish your guest flight first."},403);
+    const name=typeof action.name==="string" ? action.name.trim().normalize("NFC") : "";
+    if(!name || name.length>24 || !/^[\p{L}\p{M}\p{N} ._'’-]+$/u.test(name))
+      return reply({error:"Use up to 24 letters, numbers, spaces, or name punctuation."},400);
+    try{await updateGuestName(day,guest.attemptID,name);}
+    catch(error){
+      if(error.name==="ConditionalCheckFailedException")return reply({error:"Your guest result is no longer available."},409);
+      throw error;
+    }
+    return reply({name});
   }
   const store=userID && accountStore(userID,day,null,guest?.attemptID);
   const saved=store && await store.read();
@@ -71,23 +74,28 @@ async function handle(req){
   }
   const reset=!practice && !userID && process.env.NODE_ENV==="development" && action.type==="reset";
   const account=userID && accountStore(userID,day,board.digest,guest?.attemptID);
+  const guestRun=userID && guest?.run ? {...guest.run,guestAttemptID:guest.attemptID} : guest?.run;
   const run=reset?null:await officialAttempt({store:practice?null:account,
-    guest:practice?(retry?null:previousPractice.run):guest?.run,
+    guest:practice?(retry?null:previousPractice.run):guestRun,
     action:retry?{type:"start"}:action,now,getPrompts:()=>board.prompts});
   const prompts=board.prompts;
   const results=chartCourse((run?.picks??[]).map((id,i)=>score(prompts[i],id)));
   const i=results.length,finished=i===7,total=results.reduce((sum,r)=>sum+r.km,0);
+  const correct=results.filter(r=>r.valid).length;
+  const attemptID=userID?day+"/"+userID:guest?.attemptID??randomUUID();
+  const guestResult=finished && !userID && !practice ? await postGuest(day,attemptID,run,total,correct) : null;
   let rewards=null;
   if(finished && account && !practice){
     const projection=projectedScores(prompts);
     const band=Math.round(1000*projection.filter(km=>km<total).length/projection.length);
-    const points=results.some(r=>r.valid)?(band>=900?80:band>=700?50:25):0;
-    rewards={points:await account.settle(points,total,results.filter(r=>r.valid).length)};
+    const points=correct?(band>=900?80:band>=700?50:25):0;
+    rewards={points:await account.settle(points,total,correct)};
   }
-  const projection=finished?await finisherScores(day):undefined;
+  const finisher=!practice && (rewards || guestResult) ? {userID:userID ?? guestUserID(attemptID),total} : undefined;
+  const projection=finished?await finisherScores(day,finisher):undefined;
   const questions=prompts.map(({text,range})=>({text,range}));
-  const attemptID=userID?day+"/"+userID:guest?.attemptID??randomUUID();
   const res=reply({day,boardChecksum:board.digest,now:Date.now(),practice,started:!!run,attemptID:run && !practice?attemptID:null,version:run?.version,
+    guestName:guestResult?.name,guestNameSet:guestResult?.named,
     ...(process.env.NODE_ENV==="development" && !finished ? {
       devAnswers:{round:i+1,rows:tierMarkers(100).reverse().map(([km,tier])=>{
         const option=Object.entries(prompts[i].answers).find(([,evidence])=>evidence[3]===km);
@@ -99,10 +107,10 @@ async function handle(req){
     lastRemainingMs:run?.lastRemainingMs??null,results,questions,prompt:run?questions[run.deadline?i:i-1]:null,
     board:finished?[{you:true,total}]:[],...(finished?{projection,estimated:false,rewards,
     history:account?await account.history():null,roundAnswers:prompts.map((prompt,index)=>roundAnswers(prompt,run.picks[index]))}:{})});
-  if(!practice && (reset || (userID && guest)))res.cookies.delete(cookieName);
+  if(!practice && (reset || (userID && guest)))res.cookies.delete(guestCookie);
   else if((practice || !userID) && run){
-    const payload=Buffer.from(JSON.stringify({day,boardHash:board.digest,practice,owner:userID,attemptID,run})).toString("base64url");
-    res.cookies.set(practice?practiceCookie:cookieName,payload+"."+signature(payload,key),{httpOnly:true,sameSite:"lax",
+    const payload=sealGuest({day,boardHash:board.digest,practice,owner:userID,attemptID,run},key);
+    res.cookies.set(practice?practiceCookie:guestCookie,payload,{httpOnly:true,sameSite:"lax",
       secure:url.protocol==="https:",path:"/",maxAge:172800});
   }
   return res;

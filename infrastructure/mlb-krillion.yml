@@ -35,11 +35,23 @@ Resources:
                 Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem]
                 Resource: !Sub 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/UserMLBKrillionGame-w4he56fwurcchnasluvbkmeire-prod'
               - Effect: Allow
+                Action: dynamodb:ConditionCheckItem
+                Resource: !Sub 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/UserMLBKrillionGame-w4he56fwurcchnasluvbkmeire-prod'
+                Condition:
+                  ForAllValues:StringLike:
+                    dynamodb:LeadingKeys: 'claim#*'
+              - Effect: Allow
                 Action: dynamodb:Query
                 Resource: !Sub 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/UserMLBKrillionGame-w4he56fwurcchnasluvbkmeire-prod/index/byUserAndGame'
               - Effect: Allow
                 Action: dynamodb:PutItem
                 Resource: !Sub 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/DailyGameLeaderboardEntry-w4he56fwurcchnasluvbkmeire-prod'
+              - Effect: Allow
+                Action: [dynamodb:UpdateItem, dynamodb:DeleteItem]
+                Resource: !Sub 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/DailyGameLeaderboardEntry-w4he56fwurcchnasluvbkmeire-prod'
+                Condition:
+                  ForAllValues:StringLike:
+                    dynamodb:LeadingKeys: 'MLB_KRILLION#*#guest-*'
               - Effect: Allow
                 Action: dynamodb:Query
                 Resource: !Sub 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/DailyGameLeaderboardEntry-w4he56fwurcchnasluvbkmeire-prod/index/byScopeAndRank'

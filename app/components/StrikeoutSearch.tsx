@@ -21,27 +21,28 @@ type SearchProps = {
   disabled?: boolean;
   onSelect: (player: SearchPlayer) => void;
   onInputChange?: () => void;
+  minLetters?: number;
 };
 const noGuesses: string[] = [];
 
 function normalize(value: string) {
-  return value.toLowerCase().replace(/[^a-z]/g, "").trim();
+  return value.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/[^\p{L}]/gu, "");
 }
 
-export default function StrikeoutSearch({ players, guesses = noGuesses, disabled, onSelect, onInputChange }: SearchProps) {
+export default function StrikeoutSearch({ players, guesses = noGuesses, disabled, onSelect, onInputChange, minLetters = 1 }: SearchProps) {
   const [inputValue, setInputValue] = useState("");
   const [highlightedIndex, setHighlightedIndex] = useState(0);
 
   const filteredPlayers = useMemo(() => {
     const query = normalize(inputValue);
-    if (!query) return [];
+    if (Array.from(query).length < minLetters) return [];
     return players
       .filter((player: SearchPlayer) => {
         const name = player.name || player.n || "";
         return normalize(name).includes(query) && !guesses.includes(player.id);
       })
       .slice(0, 8);
-  }, [guesses, inputValue, players]);
+  }, [guesses, inputValue, minLetters, players]);
 
   const choose = (player: SearchPlayer) => {
     onSelect(player);
@@ -59,7 +60,7 @@ export default function StrikeoutSearch({ players, guesses = noGuesses, disabled
       setHighlightedIndex((prev) => (prev === 0 ? filteredPlayers.length - 1 : prev - 1));
     } else if (event.key === "Enter") {
       event.preventDefault();
-      choose(filteredPlayers[highlightedIndex]);
+      choose(filteredPlayers[highlightedIndex] ?? filteredPlayers[0]);
     }
   };
 
@@ -69,10 +70,11 @@ export default function StrikeoutSearch({ players, guesses = noGuesses, disabled
         fullWidth
         variant="outlined"
         color="primary"
-        placeholder="Type a player name..."
+        placeholder={minLetters === 1 ? "Type a player name..." : `Type at least ${minLetters} letters…`}
         value={inputValue}
         onChange={(event) => {
           setInputValue(event.target.value);
+          setHighlightedIndex(0);
           onInputChange?.();
         }}
         onKeyDown={handleKeyDown}

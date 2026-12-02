@@ -124,3 +124,32 @@ test("finisher scores use every page of the daily MLB standings and keep zero sc
   assert.deepEqual(await readFinisherScores(client,"standings","2026-12-01"),[0,25,100,100]);
   assert.deepEqual(await readFinisherScores({send:async()=>({Items:[]})},"standings","2026-12-02"),[]);
 });
+
+test("guest finish posts once, stays in the distribution, and can be named", async () => {
+  const {rankGuest,nameGuest,readFinisherScores}=await import("../../app/mlb-krillion/accountStore.mjs");
+  const tables={attempts:"attempts",leaderboard:"daily"};
+  const day="2026-12-02", attempt="test-attempt";
+  const id="MLB_KRILLION#"+day+"#guest-"+attempt;
+  const submitted=[];
+  const client={send:async command=>{submitted.push(command.input);return {};}};
+  assert.deepEqual(await rankGuest(client,tables,day,attempt,{elapsedMs:4321},100,7),{name:"Guest",named:false});
+  const [claim, post]=submitted.shift().TransactItems;
+  assert.equal(claim.ConditionCheck.Key.id,"claim#"+attempt);
+  assert.equal(post.Put.Item.id,id);
+  assert.equal(post.Put.Item.primaryValue,100);
+  assert.equal(post.Put.Item.gridiron,0);
+  assert.equal(post.Put.ConditionExpression,"attribute_not_exists(id)");
+  await nameGuest(client,tables.leaderboard,day,attempt,"New Name");
+  const update=submitted.shift();
+  assert.equal(update.Key.id,id);
+  assert.equal(update.ConditionExpression,"attribute_exists(id)");
+  assert.equal(update.ExpressionAttributeValues[":name"],"New Name");
+  const duplicate={send:async()=>{throw Object.assign(new Error(),{name:"TransactionCanceledException",
+    CancellationReasons:[{Code:"None"},{Code:"ConditionalCheckFailed",Item:{username:{S:"New Name"},guestNameSet:{BOOL:true}}}],
+  });}};
+  assert.deepEqual(await rankGuest(duplicate,tables,day,attempt,{elapsedMs:1234},100,7),{name:"New Name",named:true});
+  const finisher={userID:"guest-"+attempt,total:100};
+  const standings=rows=>({send:async()=>({Items:rows})});
+  assert.deepEqual(await readFinisherScores(standings([{id:"other",primaryValue:60}]),"daily",day,finisher),[60,100]);
+  assert.deepEqual(await readFinisherScores(standings([{id,primaryValue:100}]),"daily",day,finisher),[100]);
+});

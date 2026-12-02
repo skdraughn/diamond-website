@@ -1,7 +1,7 @@
 import {DynamoDBClient} from "@aws-sdk/client-dynamodb";
 import {DynamoDBDocumentClient} from "@aws-sdk/lib-dynamodb";
 import {CognitoJwtVerifier} from "aws-jwt-verify";
-import {createAccountStore,readFinisherScores} from "./accountStore.mjs";
+import {createAccountStore,nameGuest,rankGuest,readFinisherScores,readStandings} from "./accountStore.mjs";
 import config from "../../src/aws-exports.js";
 
 const db = DynamoDBDocumentClient.from(new DynamoDBClient({region:config.aws_project_region}));
@@ -26,13 +26,17 @@ const tables={
   users:process.env.MLB_KRILLION_USERS_TABLE || "User-w4he56fwurcchnasluvbkmeire-prod",
 };
 
-export async function finisherScores(day){
-  try{return await readFinisherScores(db,tables.leaderboard,day);}
+export async function finisherScores(day,finisher){
+  try{return await readFinisherScores(db,tables.leaderboard,day,finisher);}
   catch(error){
     console.warn("MLB Krillion finisher scores unavailable",error.name);
     return [];
   }
 }
+
+export const dailyStandings = day => readStandings(db,tables.leaderboard,day);
+export const postGuest = (day,id,run,total,correct) => rankGuest(db,tables,day,id,run,total,correct);
+export const updateGuestName = (day,id,name) => nameGuest(db,tables.leaderboard,day,id,name);
 
 export function accountStore(user,day,boardHash,guestID){
   return createAccountStore(db,tables,user,day,boardHash,guestID);

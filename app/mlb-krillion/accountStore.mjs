@@ -1,12 +1,15 @@
-import { GetCommand, PutCommand, QueryCommand, TransactWriteCommand } from "@aws-sdk/lib-dynamodb";
+import { GetCommand, PutCommand, QueryCommand, TransactWriteCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
 
 const totalRounds = 7;
 const gameType = "MLB_KRILLION";
 
 const leaderboardScope = day => `${gameType}#${day}`;
+export const guestUserID = attemptID => "guest-" + attemptID;
+const entryKey = (day, userID) => ({id: leaderboardScope(day) + "#" + userID});
+const claimKey = attemptID => ({id: "claim#" + attemptID});
 
-export async function readFinisherScores(client, table, day) {
-  const scores = [];
+async function readDailyEntries(client, table, day, projection, limit) {
+  const entries = [];
   const abortSignal = AbortSignal.timeout(6000);
   let cursor;
   do {
@@ -15,22 +18,34 @@ export async function readFinisherScores(client, table, day) {
       IndexName: "byScopeAndRank",
       KeyConditionExpression: "scopeKey = :scope",
       ExpressionAttributeValues: { ":scope": leaderboardScope(day) },
-      ProjectionExpression: "primaryValue",
+      ProjectionExpression: projection,
       ExclusiveStartKey: cursor,
+      Limit: limit && limit - entries.length,
     }), { abortSignal });
-    for (const { primaryValue } of page.Items ?? []) {
-      if (Number.isFinite(primaryValue) && primaryValue >= 0) scores.push(primaryValue);
-    }
+    entries.push(...(page.Items ?? []));
     cursor = page.LastEvaluatedKey;
-  } while (cursor);
-  return scores.sort((a, b) => a - b);
+  } while (cursor && (!limit || entries.length < limit));
+  return entries;
+}
+
+export function readStandings(client, table, day) {
+  return readDailyEntries(client, table, day, "id, userID, username, gridiron, primaryValue, tiebreakMs", 100);
+}
+
+export async function readFinisherScores(client, table, day, finisher) {
+  const rows = await readDailyEntries(client, table, day, finisher ? "id, primaryValue" : "primaryValue");
+  // The index can lag the finish that this same response just saved.
+  if (finisher && !rows.some(row => row.id === entryKey(day, finisher.userID).id)) {
+    rows.push({primaryValue:finisher.total});
+  }
+  return rows.map(row => row.primaryValue).filter(score => Number.isFinite(score) && score >= 0).sort((a,b) => a-b);
 }
 
 export function dailyEntry({ day, userID, username, gridiron, total, correct, elapsedMs, stamp }) {
   const scopeKey = leaderboardScope(day);
   const pad = value => String(value).padStart(7, "0");
   return {
-    id: `${scopeKey}#${userID}`,
+    ...entryKey(day,userID),
     scopeKey,
     userScopeKey: `${userID}#${scopeKey}`,
     userID,
@@ -49,6 +64,36 @@ export function dailyEntry({ day, userID, username, gridiron, total, correct, el
     updatedAt: stamp,
     __typename: "DailyGameLeaderboardEntry",
   };
+}
+
+export async function rankGuest(client, tables, day, attemptID, run, total, correct) {
+  const userID = guestUserID(attemptID);
+  const row = dailyEntry({day,userID,username:"Guest",gridiron:0,total,correct,
+    elapsedMs:run.elapsedMs,stamp:new Date().toISOString()});
+  try {
+    await client.send(new TransactWriteCommand({TransactItems:[
+      {ConditionCheck:{TableName:tables.attempts,Key:claimKey(attemptID),ConditionExpression:"attribute_not_exists(id)"}},
+      {Put:{TableName:tables.leaderboard,Item:row,ConditionExpression:"attribute_not_exists(id)",
+        ReturnValuesOnConditionCheckFailure:"ALL_OLD"}},
+    ]}));
+    return {name:"Guest",named:false};
+  } catch (error) {
+    if (error.name !== "TransactionCanceledException") throw error;
+    if (error.CancellationReasons?.[0]?.Code === "ConditionalCheckFailed") return null;
+    if (error.CancellationReasons?.[1]?.Code !== "ConditionalCheckFailed") throw error;
+    const existing = error.CancellationReasons[1].Item;
+    const name=existing?.username?.S ?? existing?.username ?? "Guest";
+    return {name,named:(existing?.guestNameSet?.BOOL ?? existing?.guestNameSet) === true};
+  }
+}
+
+export async function nameGuest(client, table, day, attemptID, name) {
+  await client.send(new UpdateCommand({
+    TableName:table,Key:entryKey(day,guestUserID(attemptID)),
+    ConditionExpression:"attribute_exists(id)",
+    UpdateExpression:"SET username = :name, guestNameSet = :named, updatedAt = :stamp",
+    ExpressionAttributeValues:{":name":name,":named":true,":stamp":new Date().toISOString()},
+  }));
 }
 
 // Called by the trusted flight scorer with its authenticated Cognito subject.
@@ -83,7 +128,7 @@ export function createAccountStore(client, tables, userID, day, boardChecksum, g
       if (revision == null && guestID) {
         await client.send(new TransactWriteCommand({ TransactItems: [
           { Put: put },
-          { Put: { TableName: tables.attempts, Item: {id: "claim#" + guestID, user: userID},
+          { Put: { TableName: tables.attempts, Item: {...claimKey(guestID), user: userID},
             ConditionExpression: "attribute_not_exists(id)" } },
         ] }));
       } else {
@@ -128,6 +173,9 @@ export function createAccountStore(client, tables, userID, day, boardChecksum, g
             TableName: tables.users, Key: { id: userID }, ConditionExpression: "attribute_exists(id)",
             UpdateExpression: "ADD gridiron :points", ExpressionAttributeValues: { ":points": points },
           } },
+          ...(saved.run.guestAttemptID ? [{Delete:{
+            TableName:tables.leaderboard,Key:entryKey(day,guestUserID(saved.run.guestAttemptID)),
+          }}] : []),
         ],
       }));
     } catch (error) {

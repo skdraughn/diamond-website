@@ -241,6 +241,11 @@ function FlightSession({dbUser,identityLoading}) {
       request();
     }
   }, [request,identityLoading]);
+  useEffect(()=>{
+    if(!flight || busy || location.hash!=="#retry")return;
+    history.replaceState(history.state,"",location.pathname+location.search);
+    if(flight.results.length===7 && !flight.practice)request({type:"retry"});
+  },[flight,busy,request]);
   const results = flight?.results || [],
     round = results.length,
     complete = round === 7,
@@ -375,6 +380,7 @@ function FlightSession({dbUser,identityLoading}) {
                   <RoundClock roundMs={flight.roundMs} deadline={flight.deadline} offset={offset} remaining={preview ? null : flight.lastRemainingMs} />
                   <StrikeoutSearch
                     key={round}
+                    minLetters={3}
                     players={directory || []}
                     onSelect={(p) =>
                       request({ type: "pick", round, id: p.id })

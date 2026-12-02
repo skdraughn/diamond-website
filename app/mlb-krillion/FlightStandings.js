@@ -1,40 +1,69 @@
-import {useEffect,useState} from "react";
-import {generateClient} from "aws-amplify/api";
-import {Button} from "@mui/material";
-import s from "./orbit.module.css";
+"use client";
 
-const query=`query KrillionStandings($scope:String!, $token:String){
-  dailyGameLeaderboardEntriesByScopeKeyAndRankSortKey(scopeKey:$scope,sortDirection:ASC,limit:25,nextToken:$token){
-    items{id userID username primaryValue tiebreakMs} nextToken
+import {useState} from "react";
+import Image from "next/image";
+import Link from "next/link";
+import {Box,Button} from "@mui/material";
+import GameKeyboardScope,{GameKey} from "../components/GameKeyboardScope";
+import {gameResultRowSx} from "../components/gameResultActions";
+import {getCurrentBadge} from "../utils/gridironThresholds";
+import {useDiamondIdentity} from "./identity";
+import styles from "./leaderboard/standings.module.css";
+
+const dateLabel=new Intl.DateTimeFormat("en-US",{month:"short",day:"numeric",year:"numeric",timeZone:"UTC"});
+function duration(ms){
+  const seconds=Math.floor(ms/1000);
+  return Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0");
+}
+
+export default function FlightStandings({entries,day,today,guestID,guestFinished}){
+  const {dbUser}=useDiamondIdentity();
+  const [copied,setCopied]=useState(false);
+  const [fallback,setFallback]=useState("");
+  const viewer=dbUser?.id ?? guestID;
+  const own=entries?.find(entry=>entry.userID===viewer);
+  const canRetry=day===today && (own || (!dbUser && guestFinished));
+  async function share(){
+    const url=new URL("/mlb-krillion/leaderboard",location.origin);
+    url.searchParams.set("date",day);
+    const title=own ? "MLB Krillion · "+own.primaryValue+" km" : "MLB Krillion standings";
+    const text=title+" · "+day+"\n"+url.href;
+    try{await navigator.clipboard.writeText(text);setCopied(true);}
+    catch{setFallback(text);}
   }
-}`;
-
-export default function FlightStandings({day,userID}){
-  const [rows,setRows]=useState([]),[page,setPage]=useState({token:null});
-  const [next,setNext]=useState(null),[status,setStatus]=useState("loading");
-  useEffect(()=>{
-    let current=true;
-    setStatus("loading");
-    async function load(){
-      try{
-        const {data}=await generateClient().graphql({query,variables:{scope:"MLB_KRILLION#"+day,token:page.token},authMode:"userPool"});
-        if(!current)return;
-        const result=data.dailyGameLeaderboardEntriesByScopeKeyAndRankSortKey;
-        setRows(previous=>Array.from(new Map([...(page.token?previous:[]),...result.items].map(row=>[row.id,row])).values()));
-        setNext(result.nextToken);
-        setStatus("ready");
-      }catch{if(current)setStatus("error");}
-    }
-    load();
-    return ()=>{current=false;};
-  },[day,page]);
-  return <section aria-label="Daily standings"><h3>Daily standings</h3>
-    {rows.length>0 && <table className={s.tierTable}><thead><tr><th>Rank</th><th>Player</th><th>Altitude</th><th>Time</th></tr></thead>
-      <tbody>{rows.map((row,index)=><tr key={row.id} data-entry-id={row.id}><td>{index+1}</td><th scope="row">{row.userID===userID?"You":row.username || "Diamond player"}</th><td>{row.primaryValue} km</td><td>{(row.tiebreakMs/1000).toFixed(2)} s</td></tr>)}</tbody></table>}
-    {status==="loading" && <p role="status">Loading standings…</p>}
-    {status==="error" && <p role="alert">Standings unavailable. <Button onClick={()=>setPage({...page})}>Retry</Button></p>}
-    {status==="ready" && <>{!rows.length && <p>No finishes posted yet.</p>}
-      {next && <Button onClick={()=>setPage({token:next})}>More players</Button>}
-      <Button onClick={()=>setPage({token:null})}>Refresh standings</Button></>}
+  return <section className={styles.board} aria-labelledby="standings-title">
+    <h1 id="standings-title">MLB Krillion daily leaderboard</h1>
+    <p className={styles.description}><time dateTime={day}>{dateLabel.format(new Date(day))}</time>
+      <span>Higher altitude ranks first. Faster flights break ties.</span></p>
+    {entries ? <div className={styles.panel}>
+      <table aria-label="MLB Krillion daily standings">
+        <thead><tr><th colSpan={2} scope="colgroup">Top 100 players</th><th scope="col">Result</th></tr></thead>
+        <tbody>{entries.map((entry,index)=>{
+          const you=entry.userID===viewer, guest=entry.userID.startsWith("guest-");
+          const name=entry.username || "Guest";
+          const label=[you && "You", guest && name!=="Guest" && "Guest"].filter(Boolean).join(" · ");
+          return <tr key={entry.id} data-you={you || undefined}>
+            <td className={styles.rank} data-first={index===0 || undefined}>{index+1}</td>
+            <th scope="row"><div className={styles.player}>
+              <Image src={getCurrentBadge(entry.gridiron)} width={32} height={32} alt=""/>
+              <div><strong>{name}</strong>{label && <small>{label}</small>}</div>
+            </div></th>
+            <td className={styles.result}><b>{entry.primaryValue.toLocaleString("en-US")} km</b>
+              {entry.tiebreakMs>0 && <small>{duration(entry.tiebreakMs)}</small>}
+            </td>
+          </tr>;
+        })}</tbody>
+      </table>
+      {!entries.length && <div className={styles.empty}><strong>No scores yet</strong><p>Scores appear here as players finish their games.</p></div>}
+    </div> : <p role="alert">The leaderboard is temporarily unavailable. Refresh to try again.</p>}
+    <GameKeyboardScope>
+      <Box component="nav" aria-label="Leaderboard actions" sx={{...gameResultRowSx,mt:2}}>
+        {canRetry && <Button component={Link} href="/mlb-krillion#retry" data-game-key="r" endIcon={<GameKey label="R"/>}>Retry</Button>}
+        <Button component={Link} href="/mlb-krillion" data-game-key="b" endIcon={<GameKey label="B"/>}>Back to game</Button>
+        <Button onClick={share} data-game-key="s" endIcon={<GameKey label="S"/>}>{copied?"Copied":"Share"}</Button>
+        <Button component={Link} href="/162-0">Play 162-0 next</Button>
+      </Box>
+    </GameKeyboardScope>
+    {fallback && <textarea readOnly value={fallback} aria-label="Share text"/>}
   </section>;
 }

@@ -430,7 +430,33 @@
 .percentile svg { display: block; width: 100%; height: 76px; margin-top: 8px; }
 
 .scenery { position:absolute; inset:0; z-index:-1; pointer-events:none; background:#a3d7f5 url("/mlb-krillion/park.webp") center bottom / cover; }
-.world h1.intro { font-size:clamp(52px,6vw,88px); line-height:.98; margin:0; letter-spacing:-.045em; }
+.world h1.intro {
+  font-family: var(--font-outfit), system-ui, sans-serif;
+  font-size: clamp(2.65rem, 6vw, 5rem);
+  font-weight: 800;
+  line-height: 1.03;
+  letter-spacing: -.035em;
+  margin: 0;
+  text-wrap: balance;
+}
+
+.relatedGames {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem 1.4rem;
+  list-style: none;
+  padding: 0;
+}
+
+.relatedGames a {
+  display: inline-block;
+  padding-block: .2rem;
+  line-height: 1.4;
+}
+
+@media (max-width: 600px) {
+  .relatedGames { flex-direction: column; align-items: flex-start; }
+}
 
 :global(html):has(.world[data-immersive="true"]), :global(body):has(.world[data-immersive="true"]) { overflow:hidden; overscroll-behavior:none; }
 .page:has(.world[data-immersive="true"]) { z-index:1600; }
@@ -691,7 +717,15 @@
 .world .action h2 { color:#fff; background:none; -webkit-text-fill-color:currentColor; text-shadow:0 1px 3px #080a15a8; }
 .reveal .bonusReceipt{margin:8px 0 12px;font-size:.9rem}
 .finishScreen{position:absolute;inset:0;z-index:6;overflow:auto;overscroll-behavior:contain;color:#f3f6fa;background:#090e18;text-align:left;padding:clamp(20px,4vh,52px) 18px calc(var(--footer-ad-height,60px) + 24px);box-sizing:border-box}
-.finishContent{width:100%;margin:0;outline:0}.finishHeader h2{font-size:1.5rem;margin:0 0 .6rem}
+.finishContent{width:100%;margin:0;outline:0}
+.finishHeader h2, .finishContent .resultDetail h3 {
+  font-family: var(--font-outfit), system-ui, sans-serif;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -.018em;
+}
+.finishHeader h2 {font-size:clamp(1.45rem,2.5vw,1.8rem); margin:0 0 .65rem;}
+.finishContent .resultDetail h3 {font-size:1.25rem; margin:0 0 .55rem;}
 .finalScoreboard{display:grid;grid-template-columns:1fr 1.5fr 1fr;margin:0;border-radius:9px;overflow:hidden;background:#122333;text-align:center}
 .finalScoreboard div{padding:12px 4px;min-width:0}
 .finalScoreboard div+div{border-left:1px solid #314356}

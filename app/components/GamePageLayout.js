@@ -23,6 +23,8 @@ export default function GamePageLayout({
   reserveRightRail = false,
   background = "transparent",
   showHeader = true,
+  showOtherSports = true,
+  showGamePromos = true,
 }) {
   const sections = infoSections || [];
   return (
@@ -66,12 +68,12 @@ export default function GamePageLayout({
             ))}
           </>
         )}
-        <GameInfoSection title="Play Other Sports">
+        {showOtherSports && <GameInfoSection title="Play Other Sports">
           <Typography sx={{ color: colors.secondaryText }}>
             Try football trivia on <a href="https://www.gridirontrivia.com/">Gridiron Trivia</a> or basketball trivia on <a href="https://www.blacktoptrivia.com/">Blacktop Trivia</a>.
           </Typography>
-        </GameInfoSection>
-        <AppBenefitPromo game={heading.replace(/^Play (Today’s |Today's )?/, "")} />
+        </GameInfoSection>}
+        {showGamePromos && <AppBenefitPromo game={heading.replace(/^Play (Today’s |Today's )?/, "")} />}
       </Container>
       {reserveRightRail && <Box aria-hidden="true" sx={{ display: { xs: "none", lg: "block" }, minWidth: 0 }} />}
       </Box>

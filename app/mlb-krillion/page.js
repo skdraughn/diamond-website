@@ -17,6 +17,7 @@ const preview = {
 };
 export const metadata = {
   title, description,
+  robots: { index: true, follow: true },
   alternates: { canonical: "/mlb-krillion" },
   openGraph: {
     title, description, url: "https://www.diamondtrivia.app/mlb-krillion",
@@ -30,9 +31,10 @@ const sections = [
     title: "How to play MLB Krillion",
     content: <>
       <Typography>MLB Krillion is the daily baseball Krillion game, inspired by the original Krillion. Everyone gets the same seven MLB player prompts each day. You have {roundMs / 1000} seconds per round. Type a player’s name and select your pick to lock in your answer. Give the rarest answers possible to rocket yourself into orbit and beyond.</Typography>
-      <a href="https://www.gridirontrivia.com/nfl-krillion?utm_source=diamondtrivia&utm_medium=referral&utm_campaign=mlb_krillion">Play NFL Krillion on Gridiron Trivia</a>
-      {" · "}
-      <a href="https://www.blacktoptrivia.com/nba-krillion">Play NBA Krillion on Blacktop</a>
+      <ul className={styles.relatedGames}>
+        <li><a href="https://www.gridirontrivia.com/nfl-krillion?utm_source=diamondtrivia&utm_medium=referral&utm_campaign=mlb_krillion">Play NFL Krillion on Gridiron Trivia</a></li>
+        <li><a href="https://www.blacktoptrivia.com/nba-krillion">Play NBA Krillion on Blacktop</a></li>
+      </ul>
     </>,
   },
   {
@@ -52,7 +54,7 @@ const sections = [
   {
     title: "How does the daily MLB trivia leaderboard work?",
     content: <>
-      <Typography>Sign in and finish all seven rounds to post your total altitude. The leaderboard ranks completed flights by kilometers, and faster answers break ties. Your result shows how your full game compares with today’s other finishers. Your first flight counts toward the daily MLB Krillion leaderboard. Choose Retry to play the same prompts for practice. You can share your score without revealing your picks.</Typography>
+      <Typography>Finish all seven rounds to post your total altitude to the <a href="/mlb-krillion/leaderboard">daily leaderboard</a>. You can add a name to your guest score or sign in with your Diamond account. Higher altitude ranks first, and faster flights break ties. Choose Retry to play the same prompts for practice. You can share your score without revealing your picks.</Typography>
       <AccountAccess/>
     </>,
   },

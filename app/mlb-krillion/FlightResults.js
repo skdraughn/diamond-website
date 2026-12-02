@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState} from "react";
+import Link from "next/link";
 import GameOverAppPromo from "../components/GameOverAppPromo";
-import {Button,Box} from "@mui/material";
+import {Button,Box,TextField} from "@mui/material";
 import {gameResultRowSx} from "../components/gameResultActions";
 import {GameKey} from "../components/GameKeyboardScope";
 import FlightPercentile from "./FlightPercentile";
@@ -8,7 +9,6 @@ import {flightTier,tierColors} from "./rarity";
 import {formatKm} from "./routeScale";
 import s from "./orbit.module.css";
 
-import FlightStandings from "./FlightStandings";
 import {ChevronDown} from "lucide-react";
 import {ordinal} from "./ordinal";
 import {flightTotals,localFlights} from "./flightStats";
@@ -60,9 +60,49 @@ function AnswerBreakdown({round,pick}){
   </div>;
 }
 
+function GuestName({day,onSaved}){
+  const [name,setName]=useState("");
+  const [focused,setFocused]=useState(false);
+  const [saving,setSaving]=useState(false);
+  const [error,setError]=useState("");
+  async function save(event){
+    event.preventDefault();
+    if(saving || !name.trim())return;
+    setSaving(true);
+    try{
+      const response=await fetch("/api/mlb-krillion",{
+        method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({type:"guest-name",day,name}),
+      });
+      const result=await response.json();
+      if(!response.ok)throw Error(result.error || "Could not save your name.");
+      onSaved();
+    }catch(reason){setError(reason.message);}
+    finally{setSaving(false);}
+  }
+  return <Box component="form" onSubmit={save} sx={{mt:1.5,maxWidth:480}}>
+    <Box sx={{display:"flex",flexWrap:"wrap",alignItems:"center",gap:1}}>
+      <TextField size="small" placeholder="Leaderboard name (optional)" value={name} autoComplete="off"
+        sx={{flex:"1 1 245px",minWidth:0}}
+        slotProps={{
+          htmlInput:{maxLength:24,"aria-label":"Leaderboard name (optional)",readOnly:saving},
+          input:{endAdornment:<GameKey label={focused ? "Esc" : "Tab"}/>},
+        }}
+        onFocus={()=>setFocused(true)} onBlur={()=>setFocused(false)}
+        onKeyDown={event=>{if(event.key==="Escape")event.target.blur();}}
+        onChange={event=>{setName(event.target.value);setError("");}}/>
+      {name.trim() && <Button type="submit" variant="contained" disabled={saving}
+        endIcon={<GameKey label="Enter"/>} sx={{minHeight:40,textTransform:"none",fontWeight:700}}>Submit</Button>}
+    </Box>
+    {error && <Box role="alert" sx={{mt:.5,fontSize:".875rem"}}>{error}</Box>}
+  </Box>;
+}
+
 export default function FlightResults({flight,userID,km,layer,onRetry,onOfficial,busy,error,onShare,copied,shareFallback}){
   const [open,setOpen]=useState(null);
+  const [namedAttempt,setNamedAttempt]=useState(null);
   const heading=useRef(null);
+  const leaderboard=useRef(null);
   useEffect(()=>{heading.current?.focus({preventScroll:true});},[]);
   const results=flight.results;
   const maxBar=Math.max(1,...results.map(p=>Math.log1p(p.km)));
@@ -77,11 +117,17 @@ export default function FlightResults({flight,userID,km,layer,onRetry,onOfficial
     </header>
     <FlightPercentile board={flight.board} projection={flight.projection} estimated={flight.estimated}/>
     {flight.rewards && <p>{flight.rewards.points} Diamond points earned</p>}
-    {userID && !flight.practice && <FlightStandings key={userID+flight.day} day={flight.day} userID={userID}/>}
     <RankedStats userID={userID} history={flight.history}/>
+    {!userID && !flight.practice && flight.guestName==="Guest" && !flight.guestNameSet && namedAttempt!==flight.attemptID &&
+      <GuestName day={flight.day} onSaved={()=>{
+        setNamedAttempt(flight.attemptID);
+        leaderboard.current?.focus({preventScroll:true});
+      }}/>}
     <Box component="nav" aria-label="Flight actions" sx={{...gameResultRowSx,my:2}}>
       {flight.practice && <Button onClick={onOfficial}>Daily result</Button>}
       <Button data-game-key="r" disabled={busy} endIcon={<GameKey label="R"/>} onClick={onRetry}>Retry</Button>
+      <Button ref={leaderboard} component={Link} href={`/mlb-krillion/leaderboard?date=${flight.day}`}
+        data-game-key="l" endIcon={<GameKey label="L"/>}>Daily leaderboard</Button>
       <Button component="a" href="/162-0">Play 162-0 next</Button>
       <Button data-game-key="s" endIcon={<GameKey label="S"/>} onClick={onShare}>{copied?"Copied":"Share"}</Button>
     </Box>

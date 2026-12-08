@@ -45,7 +45,7 @@ import {
   rerollSpin,
   searchPlayers,
 } from "./gameLogic";
-import { loadCatalog } from "./catalog";
+import { loadAttemptCatalog, loadCatalog } from "./catalog";
 import {
   easternDate,
   emptyState,
@@ -1928,6 +1928,7 @@ function GameBoard({ catalog, state, setState, stats, setStats }) {
 export default function PlayOneSixtyTwoZero() {
   const { config, loading: configLoading, error: configError, retry: retryConfig } = useOneSixtyTwoZeroConfig();
   const [catalog, setCatalog] = useState(null);
+  const [attemptCatalog, setAttemptCatalog] = useState(null);
   const [catalogError, setCatalogError] = useState(null);
   const [catalogLoading, setCatalogLoading] = useState(true);
   const [catalogReload, setCatalogReload] = useState(0);
@@ -1941,9 +1942,11 @@ export default function PlayOneSixtyTwoZero() {
     if (configLoading || !config) return undefined;
     let active = true;
     setCatalogLoading(true);
-    loadCatalog(config).then((nextCatalog) => {
+    loadCatalog(config).then(async (nextCatalog) => {
+      const original = await loadAttemptCatalog(readState().active, nextCatalog);
       if (!active) return;
       setCatalog(nextCatalog);
+      setAttemptCatalog(original);
       setCatalogError(null);
       setCatalogLoading(false);
     }).catch((error) => {
@@ -1959,24 +1962,12 @@ export default function PlayOneSixtyTwoZero() {
     if (!catalog || state) return;
     const current = readState();
     setStats(readStats());
-    const activeCatalogIsCompatible = !current.active || (
-      current.active.catalogVersion === catalog.catalogVersion
-      && current.active.catalogChecksum === catalog.catalogChecksum
-      && Array.isArray(current.active.spins)
-      && current.active.spins.every((spin) => getCombo(catalog, spin))
-    );
-    if (!activeCatalogIsCompatible) {
-      setState({
-        ...emptyState(easternDate()),
-        resetNotice: "The 162-0 player catalog changed while this draft was active. Continue to replace the incompatible draft; your career statistics will be preserved.",
-      });
-      return;
-    }
     if (!current.active && current.attempts.length === 0) {
       const attempt = {
         attemptNumber: 1,
         catalogVersion: catalog.catalogVersion,
         catalogChecksum: catalog.catalogChecksum,
+        catalogURL: catalog.catalogURL,
         startedAt: Date.now(),
         currentRound: 0,
         spins: createSpins(catalog.combinations),
@@ -2008,6 +1999,7 @@ export default function PlayOneSixtyTwoZero() {
       attemptNumber: 2,
       catalogVersion: catalog.catalogVersion,
       catalogChecksum: catalog.catalogChecksum,
+      catalogURL: catalog.catalogURL,
       startedAt: Date.now(),
       currentRound: 0,
       spins: createSpins(catalog.combinations),
@@ -2018,6 +2010,7 @@ export default function PlayOneSixtyTwoZero() {
     };
     const next = { ...state, active: attempt };
     persistState(next);
+    setAttemptCatalog(catalog);
     setState(next);
     logFirebaseEvent("second_attempt_start", {
       app: "diamond", game: "one_sixty_two_zero", attempt_number: 2,
@@ -2060,7 +2053,7 @@ export default function PlayOneSixtyTwoZero() {
     return (
       <ResultPage
         attempt={state.active}
-        catalog={catalog}
+        catalog={attemptCatalog}
         stats={stats}
         remaining={Math.max(0, 2 - state.attempts.length)}
         onFinalAttempt={startFinal}
@@ -2093,7 +2086,7 @@ export default function PlayOneSixtyTwoZero() {
   }
   return (
     <>
-      <GameBoard catalog={catalog} state={state} setState={setState} stats={stats} setStats={setStats} />
+      <GameBoard catalog={attemptCatalog} state={state} setState={setState} stats={stats} setStats={setStats} />
       <Box component="style">{`
         @keyframes eightyReel {
           from { transform: translateY(0); }
